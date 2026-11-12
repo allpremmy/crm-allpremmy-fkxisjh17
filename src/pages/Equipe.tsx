@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ShieldCheck, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { useList } from '@/lib/useList'
 import { useAuth, type AuthUser, type Role } from '@/lib/auth'
@@ -23,6 +23,11 @@ export default function Equipe() {
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'vendedor' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [pwdUser, setPwdUser] = useState<AuthUser | null>(null)
+  const [newPwd, setNewPwd] = useState('')
+  const [pwdBusy, setPwdBusy] = useState(false)
+  const [pwdError, setPwdError] = useState('')
+  const [pwdDone, setPwdDone] = useState('')
 
   function openNew() {
     setForm({ name: '', email: '', password: '', role: 'vendedor' })
@@ -60,6 +65,32 @@ export default function Equipe() {
       await reload()
     } catch (e) {
       window.alert(getErrorMessage(e))
+    }
+  }
+
+  async function resetPassword() {
+    if (!pwdUser) return
+    if (newPwd.length < 8) {
+      setPwdError('A senha provisória precisa ter pelo menos 8 caracteres.')
+      return
+    }
+    setPwdBusy(true)
+    setPwdError('')
+    try {
+      await pb.collection('users').update(pwdUser.id, {
+        password: newPwd,
+        passwordConfirm: newPwd,
+      })
+      setPwdDone(`Senha de ${pwdUser.name || pwdUser.email} redefinida.`)
+      setNewPwd('')
+      setTimeout(() => {
+        setPwdUser(null)
+        setPwdDone('')
+      }, 2500)
+    } catch (e) {
+      setPwdError(getErrorMessage(e))
+    } finally {
+      setPwdBusy(false)
     }
   }
 
@@ -141,6 +172,18 @@ export default function Equipe() {
                   />
                 </div>
                 <button
+                  onClick={() => {
+                    setPwdUser(u)
+                    setNewPwd('')
+                    setPwdError('')
+                    setPwdDone('')
+                  }}
+                  className="rounded-md p-2 text-muted-foreground hover:bg-slate-100 hover:text-slate-900"
+                  title="Redefinir senha"
+                >
+                  <KeyRound className="h-4 w-4" />
+                </button>
+                <button
                   onClick={() => remove(u)}
                   className="rounded-md p-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
                   title="Excluir acesso"
@@ -178,6 +221,36 @@ export default function Equipe() {
           compartilhe senha por chat.
         </p>
       </div>
+
+      <Dialog open={!!pwdUser} onOpenChange={(v) => (!v ? setPwdUser(null) : null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Redefinir senha</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {pwdUser?.name || pwdUser?.email} — defina uma senha provisória e peça para a pessoa
+            trocar em Minha conta.
+          </p>
+          <Field label="Senha provisória" hint="Mínimo de 8 caracteres.">
+            <Input
+              type="text"
+              value={newPwd}
+              onChange={(e) => setNewPwd(e.target.value)}
+              placeholder="Ex.: AllPremmy2026"
+            />
+          </Field>
+          {pwdError ? <p className="text-sm text-rose-600">{pwdError}</p> : null}
+          {pwdDone ? <p className="text-sm text-emerald-700">{pwdDone}</p> : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setPwdUser(null)}>
+              Fechar
+            </Button>
+            <Button onClick={resetPassword} disabled={pwdBusy}>
+              {pwdBusy ? 'Salvando…' : 'Redefinir'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg">
