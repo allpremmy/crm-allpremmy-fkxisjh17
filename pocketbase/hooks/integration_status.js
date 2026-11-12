@@ -64,6 +64,7 @@ routerAdd(
         hasVerifyToken: waVerify,
         hasWebhookSecret: !!gate,
         webhookUrl: hookUrl,
+        verifyToken: $secrets.get('WHATSAPP_VERIFY_TOKEN') || '',
         contacts: waContacts,
         inboundMessages: waInbound,
       },
