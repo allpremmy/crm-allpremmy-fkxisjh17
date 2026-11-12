@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-12T13:03:01.146Z",
+  "generatedAt": "2026-11-12T13:03:57.032Z",
   "collections": [
     {
       "name": "users",
@@ -227,12 +227,19 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "phone_digits",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_contacts_name ON contacts (name)",
         "CREATE INDEX idx_contacts_phone ON contacts (phone)",
-        "CREATE INDEX idx_contacts_owner ON contacts (owner)"
+        "CREATE INDEX idx_contacts_owner ON contacts (owner)",
+        "CREATE INDEX idx_contacts_phone_digits ON contacts (phone_digits)"
       ]
     },
     {

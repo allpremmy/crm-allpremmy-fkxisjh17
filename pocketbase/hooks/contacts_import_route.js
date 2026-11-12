@@ -39,8 +39,12 @@ routerAdd(
     for (let i = 0; i < existing.length; i++) {
       const rec = existing[i]
       const p = onlyDigits(rec.getString('phone'))
-      if (p) byPhone[p] = rec
-      else {
+      if (p) {
+        byPhone[p] = rec
+        // também indexa sem o 55 inicial, para casar com números vindos do WhatsApp
+        if (p.indexOf('55') === 0 && p.length > 11) byPhone[p.slice(2)] = rec
+        else if (p.length >= 10) byPhone['55' + p] = rec
+      } else {
         const n = rec.getString('name').trim().toLowerCase()
         if (n) byNameOnly[n] = rec
       }
@@ -90,7 +94,10 @@ routerAdd(
         }
         rec = new Record(collection)
         rec.set('name', name || prettyPhone(phone))
-        if (hasPhone) rec.set('phone', prettyPhone(phone))
+        if (hasPhone) {
+          rec.set('phone', prettyPhone(phone))
+          rec.set('phone_digits', phone)
+        }
         rec.set('source', 'whatsapp')
         rec.set('kind', 'pessoa_fisica')
         rec.set('owner', owner)

@@ -78,12 +78,23 @@ routerAdd('POST', '/backend/v1/whatsapp/webhook', (e) => {
               digitsFrom.slice(-4)
             : '+' + digitsFrom
 
-        // ---- contato: procura por telefone, senão cria ----
+        // ---- contato: procura pelos dígitos do telefone, senão cria ----
         let contact = null
-        try {
-          contact = $app.findFirstRecordByFilter('contacts', 'phone ~ {:d}', { d: digitsFrom })
-        } catch (_) {
-          contact = null
+        const variants = [digitsFrom]
+        if (digitsFrom.indexOf('55') === 0 && digitsFrom.length > 11) {
+          variants.push(digitsFrom.slice(2))
+        } else if (digitsFrom.length >= 10) {
+          variants.push('55' + digitsFrom)
+        }
+        for (let v = 0; v < variants.length; v++) {
+          try {
+            contact = $app.findFirstRecordByFilter('contacts', 'phone_digits = {:d}', {
+              d: variants[v],
+            })
+            break
+          } catch (_) {
+            contact = null
+          }
         }
         if (!contact) {
           try {
@@ -91,6 +102,7 @@ routerAdd('POST', '/backend/v1/whatsapp/webhook', (e) => {
             contact = new Record(col)
             contact.set('name', waName || pretty)
             contact.set('phone', pretty)
+            contact.set('phone_digits', digitsFrom)
             contact.set('source', 'whatsapp')
             contact.set('kind', 'pessoa_fisica')
             $app.save(contact)
