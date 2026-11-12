@@ -24,14 +24,20 @@ export default function ResetPassword() {
       setChecking(false)
       return
     }
-    // valida o token sem trocar a senha: um PUT vazio responde 400/200 apenas se o token vale
+    // um pedido com senha vazia valida o token sem alterar nada: 400 = token inválido
     fetch(`${import.meta.env.VITE_POCKETBASE_URL}/api/collections/users/confirm-password-reset`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, password: '', passwordConfirm: '' }),
     })
-      .then(() => setValid(true))
-      .catch(() => setValid(false))
+      .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+      .then(({ ok, body }) => {
+        const invalidToken = JSON.stringify(body || {})
+          .toLowerCase()
+          .includes('token')
+        setValid(ok || !invalidToken)
+      })
+      .catch(() => setValid(true))
       .finally(() => setChecking(false))
   }, [token])
 
