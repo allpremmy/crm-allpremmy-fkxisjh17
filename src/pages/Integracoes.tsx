@@ -15,6 +15,7 @@ type Status = {
     hasVerifyToken: boolean
     hasWebhookSecret: boolean
     webhookUrl: string
+    verifyToken: string
     contacts: number
     inboundMessages: number
   }
@@ -170,6 +171,23 @@ export default function Integracoes() {
             <p className="mt-2 text-xs text-muted-foreground">
               Assine o campo <code className="rounded bg-white px-1">messages</code>.
             </p>
+          </div>
+        ) : null}
+
+        {wa?.verifyToken ? (
+          <div className="mt-2 rounded-lg bg-slate-50 p-3">
+            <p className="text-xs font-medium text-slate-600">Verify token (cole na Meta)</p>
+            <div className="mt-1 flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate text-xs">{wa.verifyToken}</code>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => copy(wa.verifyToken, 'verify')}
+                className="shrink-0"
+              >
+                {copied === 'verify' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              </Button>
+            </div>
           </div>
         ) : null}
 
