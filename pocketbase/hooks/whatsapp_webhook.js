@@ -2,7 +2,25 @@
 // Cliente que manda mensagem entra no CRM na hora: contato + oportunidade no funil.
 // A Meta exige resposta 200 em segundos, então tudo aqui é síncrono e curto.
 routerAdd('POST', '/backend/v1/whatsapp/webhook', (e) => {
-  // 1) Verificação do webhook (a Meta chama GET uma vez ao configurar)
+  // Proteção: se WHATSAPP_WEBHOOK_SECRET estiver configurado, a URL precisa
+  // chegar com ?t=<segredo> (a Meta aceita query string na URL de callback).
+  // Sem isso o endpoint seria público e qualquer um criaria contatos falsos.
+  const gate = $secrets.get('WHATSAPP_WEBHOOK_SECRET') || ''
+  if (gate) {
+    const q = e.requestInfo().query || {}
+    const given = String(q.t || '')
+    // comparação de tamanho fixo para não vazar o segredo pelo tempo de resposta
+    let diff = given.length === gate.length ? 0 : 1
+    const len = Math.min(given.length, gate.length)
+    for (let i = 0; i < len; i++) {
+      diff = diff | (given.charCodeAt(i) ^ gate.charCodeAt(i))
+    }
+    if (diff !== 0) {
+      $app.logger().warn('whatsapp webhook blocked', 'reason', 'bad or missing token')
+      return e.json(403, { ok: false })
+    }
+  }
+
   const body = e.requestInfo().body || {}
 
   const entries = body.entry || []

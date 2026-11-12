@@ -32,13 +32,17 @@ routerAdd(
     } catch (_) {}
 
     const host = e.request.host || ''
+    const gate = $secrets.get('WHATSAPP_WEBHOOK_SECRET') || ''
+    let hookUrl = host ? 'https://' + host + '/backend/v1/whatsapp/webhook' : ''
+    if (hookUrl && gate) hookUrl = hookUrl + '?t=' + gate
     return e.json(200, {
       whatsapp: {
         ready: waToken && waPhone && waVerify,
         hasToken: waToken,
         hasPhoneNumberId: waPhone,
         hasVerifyToken: waVerify,
-        webhookUrl: host ? 'https://' + host + '/backend/v1/whatsapp/webhook' : '',
+        hasWebhookSecret: !!gate,
+        webhookUrl: hookUrl,
         contacts: waContacts,
         inboundMessages: waInbound,
       },
