@@ -50,9 +50,9 @@ cronAdd('crm_cadencia', '0 * * * *', () => {
     const nowMs = Date.now()
     const open = $app.findRecordsByFilter(
       'deals',
-      'stage != "ganho" && stage != "perdido" && (cadence_paused = false || cadence_paused = null) && cadence_next_at != ""',
+      'stage != "ganho" && stage != "perdido" && cadence_paused != true && cadence_next_at != ""',
       'cadence_next_at',
-      500,
+      300,
       0,
     )
     let created = 0
