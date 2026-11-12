@@ -9,6 +9,7 @@ import {
   Package,
   Receipt,
   RotateCcw,
+  ShieldCheck,
   Target,
   Undo2,
   Users,
@@ -18,7 +19,9 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 
-const NAV = [
+type NavItem = { to: string; label: string; icon: typeof BarChart3; adminOnly?: boolean }
+
+const NAV: NavItem[] = [
   { to: '/', label: 'Painel', icon: BarChart3 },
   { to: '/funil', label: 'Funil', icon: Columns3 },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
@@ -28,6 +31,7 @@ const NAV = [
   { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
   { to: '/catalogo', label: 'Catálogo', icon: Package },
   { to: '/metas', label: 'Metas', icon: Target },
+  { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
 ]
 
 function Brand() {
@@ -42,13 +46,15 @@ function Brand() {
 }
 
 export default function Layout() {
-  const { user, signOut } = useAuth()
+  const { user, isAdmin, signOut } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
+  const items = NAV.filter((i) => !i.adminOnly || isAdmin)
+
   const links = (
     <nav className="flex flex-col gap-1 px-3">
-      {NAV.map((item) => (
+      {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
@@ -79,6 +85,9 @@ export default function Layout() {
           <div className="mb-2 px-2 text-xs text-slate-500">
             <p className="font-medium text-slate-700">{user?.name || 'Equipe'}</p>
             <p className="truncate">{user?.email}</p>
+            <p className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-600">
+              {isAdmin ? 'Administrador' : 'Vendedor'}
+            </p>
           </div>
           <Button
             variant="ghost"

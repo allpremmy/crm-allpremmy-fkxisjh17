@@ -1,11 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import pb from '@/lib/pocketbase/client'
 
-type AuthUser = { id: string; email: string; name?: string; avatar?: string }
+export type Role = 'admin' | 'vendedor'
+
+export type AuthUser = {
+  id: string
+  email: string
+  name?: string
+  avatar?: string
+  role?: Role
+}
 
 type AuthCtx = {
   user: AuthUser | null
   ready: boolean
+  isAdmin: boolean
   signIn: (email: string, password: string) => Promise<void>
   signUp: (name: string, email: string, password: string) => Promise<void>
   signOut: () => void
@@ -14,6 +23,7 @@ type AuthCtx = {
 const Ctx = createContext<AuthCtx>({
   user: null,
   ready: false,
+  isAdmin: false,
   signIn: async () => {},
   signUp: async () => {},
   signOut: () => {},
@@ -21,7 +31,9 @@ const Ctx = createContext<AuthCtx>({
 
 function currentUser(): AuthUser | null {
   const store = pb.authStore as unknown as { record?: AuthUser; model?: AuthUser }
-  return store.record ?? store.model ?? null
+  const u = store.record ?? store.model ?? null
+  if (!u) return null
+  return { ...u, role: (u.role as Role) || 'vendedor' }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -43,7 +55,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = useCallback(async (email: string, password: string) => {
-    await pb.collection('users').authWithPassword(email.trim(), password)
+    const auth = await pb.collection('users').authWithPassword(email.trim(), password)
+    const r = (auth.record as AuthUser)?.role
+    if (!r) {
+      // conta antiga sem perfil definido: assume vendedor até o admin ajustar
+      try {
+        await pb.collection('users').update(auth.record.id, { role: 'vendedor' })
+        await pb.collection('users').authRefresh()
+      } catch {
+        /* a regra pode bloquear; segue com o que veio */
+      }
+    }
   }, [])
 
   const signUp = useCallback(async (name: string, email: string, password: string) => {
@@ -52,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: email.trim(),
       password,
       passwordConfirm: password,
+      role: 'vendedor',
     })
     await pb.collection('users').authWithPassword(email.trim(), password)
   }, [])
@@ -61,7 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
-  return <Ctx.Provider value={{ user, ready, signIn, signUp, signOut }}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={{ user, ready, isAdmin: user?.role === 'admin', signIn, signUp, signOut }}>
+      {children}
+    </Ctx.Provider>
+  )
 }
 
 export function useAuth() {

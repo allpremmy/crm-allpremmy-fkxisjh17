@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { useList } from '@/lib/useList'
-import { brl, monthInput, type Goal, type Order } from '@/lib/crm'
+import { brl, monthInput, monthlyGoalLabel, type Goal, type Order } from '@/lib/crm'
+import { useAuth, type AuthUser } from '@/lib/auth'
+import { useList as useUsers } from '@/lib/useList'
+import { NativeSelect } from '@/components/ui-kit'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,6 +15,7 @@ import { getErrorMessage } from '@/lib/pocketbase/errors'
 type FormState = {
   id?: string
   period: string
+  owner: string
   target_amount: string
   commission_pct: string
   notes: string
@@ -19,40 +23,51 @@ type FormState = {
 
 const EMPTY = (): FormState => ({
   period: monthInput(),
+  owner: '',
   target_amount: '',
   commission_pct: '',
   notes: '',
 })
 
 function periodLabel(period: string) {
-  const [y, m] = (period || '').split('-')
-  if (!y || !m) return period || '—'
-  const d = new Date(Number(y), Number(m) - 1, 1)
-  return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  return monthlyGoalLabel(period)
 }
 
 export default function Metas() {
+  const { user, isAdmin } = useAuth()
   const { items, loading, reload } = useList<Goal>('goals', { sort: '-period' })
   const { items: orders } = useList<Order>('orders', { sort: '-placed_at' })
+  const { items: team } = useUsers<AuthUser>('users', { sort: 'name', skip: !isAdmin })
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // realizado por dono da meta + mês (admin vê a meta de cada vendedor isoladamente)
   const realizedByPeriod = useMemo(() => {
     const map: Record<string, number> = {}
     for (const o of orders) {
       if (o.status === 'cancelado' || o.status === 'rascunho') continue
       const ref = o.placed_at || o.created
       if (!ref) continue
-      const key = ref.slice(0, 7)
+      const key = `${o.owner || 'sem-dono'}|${ref.slice(0, 7)}`
       map[key] = (map[key] || 0) + Math.max(0, (o.total || 0) - (o.discount || 0))
     }
     return map
   }, [orders])
 
+  const doneFor = (g: Goal) =>
+    realizedByPeriod[`${g.owner || user?.id || 'sem-dono'}|${g.period}`] || 0
+
+  const nameOf = (id?: string) => {
+    if (!id) return '—'
+    if (id === user?.id) return `${user?.name || user?.email} (você)`
+    const u = team.find((t) => t.id === id)
+    return u?.name || u?.email || '—'
+  }
+
   function openNew() {
-    setForm(EMPTY())
+    setForm({ ...EMPTY(), owner: user?.id ?? '' })
     setError('')
     setOpen(true)
   }
@@ -61,6 +76,7 @@ export default function Metas() {
     setForm({
       id: g.id,
       period: g.period ?? monthInput(),
+      owner: g.owner ?? '',
       target_amount: g.target_amount ? String(g.target_amount) : '',
       commission_pct: g.commission_pct ? String(g.commission_pct) : '',
       notes: g.notes ?? '',
@@ -79,6 +95,7 @@ export default function Metas() {
     const { id, ...rest } = form
     const payload: Record<string, any> = {
       ...rest,
+      owner: form.owner || user?.id,
       target_amount: form.target_amount ? Number(form.target_amount) : 0,
       commission_pct: form.commission_pct ? Number(form.commission_pct) : 0,
     }
@@ -121,7 +138,7 @@ export default function Metas() {
       ) : (
         <div className="space-y-3">
           {items.map((g) => {
-            const done = realizedByPeriod[g.period] || 0
+            const done = doneFor(g)
             const target = g.target_amount || 0
             const pct = target > 0 ? Math.min(100, Math.round((done / target) * 100)) : 0
             return (
@@ -130,7 +147,8 @@ export default function Metas() {
                   <div>
                     <p className="font-medium capitalize">{periodLabel(g.period)}</p>
                     <p className="text-xs text-muted-foreground">
-                      Meta {brl(target)} · realizado {brl(done)}
+                      {isAdmin ? `${nameOf(g.owner)} · ` : ''}Meta {brl(target)} · realizado{' '}
+                      {brl(done)}
                       {g.commission_pct ? ` · comissão ${g.commission_pct}%` : ''}
                     </p>
                   </div>
@@ -174,13 +192,27 @@ export default function Metas() {
           </DialogHeader>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Mês" className="sm:col-span-2">
+            <Field label="Mês">
               <Input
                 type="month"
                 value={form.period}
                 onChange={(e) => setForm({ ...form, period: e.target.value })}
               />
             </Field>
+            {isAdmin ? (
+              <Field label="Vendedor">
+                <NativeSelect
+                  value={form.owner}
+                  onChange={(v) => setForm({ ...form, owner: v })}
+                  options={team.map((t) => ({ value: t.id, label: t.name || t.email }))}
+                  placeholder="Selecione"
+                />
+              </Field>
+            ) : (
+              <Field label="Vendedor">
+                <Input value={user?.name || user?.email || ''} readOnly />
+              </Field>
+            )}
             <Field label="Meta de faturamento (R$)">
               <Input
                 type="number"

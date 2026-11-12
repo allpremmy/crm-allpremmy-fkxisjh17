@@ -325,6 +325,16 @@ export function monthInput(date = new Date()): string {
   return `${date.getFullYear()}-${m}`
 }
 
+/** "2026-11" → "novembro de 2026" */
+export function monthlyGoalLabel(period?: string | null): string {
+  if (!period) return '—'
+  const [y, m] = period.split('-')
+  if (!y || !m) return period
+  return new Date(Number(y), Number(m) - 1, 1)
+    .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+    .replace(/^./, (c) => c.toUpperCase())
+}
+
 export function isThisMonth(value?: string | null): boolean {
   if (!value) return false
   const d = new Date(value.replace(' ', 'T'))

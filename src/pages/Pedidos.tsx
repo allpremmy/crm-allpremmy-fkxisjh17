@@ -188,6 +188,7 @@ export default function Pedidos() {
       for (const i of valid) {
         await pb.collection('order_items').create({
           order: orderId,
+          owner: user?.id,
           product: i.product || null,
           description: i.description || null,
           size: i.size || null,
