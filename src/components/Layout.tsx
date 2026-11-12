@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  Plug,
   Package,
   Receipt,
   RotateCcw,
@@ -37,6 +38,7 @@ const NAV: NavItem[] = [
   { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
   { to: '/catalogo', label: 'Catálogo', icon: Package },
   { to: '/metas', label: 'Metas', icon: Target },
+  { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
   { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
 ]
 
