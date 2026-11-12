@@ -28,6 +28,8 @@ export type Product = {
   cost?: number
   active?: boolean
   notes?: string
+  segment?: string
+  reorder_days?: number
 }
 
 export type Deal = {

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { useList } from '@/lib/useList'
-import { CATEGORIES, SIZES, brl, labelOf, type Product } from '@/lib/crm'
+import { CATEGORIES, PRODUCT_SEGMENTS, SIZES, brl, labelOf, type Product } from '@/lib/crm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,10 +14,12 @@ type FormState = {
   name: string
   sku: string
   category: string
+  segment: string
   sizes: string[]
   colors: string
   price: string
   cost: string
+  reorder_days: string
   active: boolean
   notes: string
 }
@@ -26,10 +28,12 @@ const EMPTY: FormState = {
   name: '',
   sku: '',
   category: '',
+  segment: 'vestuario',
   sizes: [],
   colors: '',
   price: '',
   cost: '',
+  reorder_days: '',
   active: true,
   notes: '',
 }
@@ -62,10 +66,12 @@ export default function Catalogo() {
       name: p.name ?? '',
       sku: p.sku ?? '',
       category: p.category ?? '',
+      segment: p.segment ?? 'vestuario',
       sizes: p.sizes ?? [],
       colors: p.colors ?? '',
       price: p.price ? String(p.price) : '',
       cost: p.cost ? String(p.cost) : '',
+      reorder_days: p.reorder_days ? String(p.reorder_days) : '',
       active: p.active ?? true,
       notes: p.notes ?? '',
     })
@@ -92,6 +98,7 @@ export default function Catalogo() {
       ...rest,
       price: form.price ? Number(form.price) : 0,
       cost: form.cost ? Number(form.cost) : 0,
+      reorder_days: form.reorder_days ? Number(form.reorder_days) : 0,
     }
     try {
       if (id) await pb.collection('products').update(id, payload)
@@ -151,6 +158,9 @@ export default function Catalogo() {
                       className="bg-slate-100 text-slate-700"
                     />
                   ) : null}
+                  {p.segment === 'perfumaria' ? (
+                    <Pill label="Perfumaria" className="bg-violet-50 text-violet-700" />
+                  ) : null}
                   {p.active === false ? (
                     <Pill label="Inativo" className="bg-rose-50 text-rose-700" />
                   ) : null}
@@ -196,6 +206,24 @@ export default function Catalogo() {
                 value={form.category}
                 onChange={(v) => setForm({ ...form, category: v })}
                 options={CATEGORIES}
+              />
+            </Field>
+            <Field label="Segmento">
+              <NativeSelect
+                value={form.segment}
+                onChange={(v) => setForm({ ...form, segment: v })}
+                options={PRODUCT_SEGMENTS}
+              />
+            </Field>
+            <Field
+              label="Recompra média (dias)"
+              hint="Perfumaria costuma recomprar em 60–120 dias."
+            >
+              <Input
+                type="number"
+                min={0}
+                value={form.reorder_days}
+                onChange={(e) => setForm({ ...form, reorder_days: e.target.value })}
               />
             </Field>
             <Field label="Preço de venda (R$)">

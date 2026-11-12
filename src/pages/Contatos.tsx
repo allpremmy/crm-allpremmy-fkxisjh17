@@ -3,7 +3,15 @@ import { MessageCircle, Search, Trash2 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { useList } from '@/lib/useList'
 import { useAuth } from '@/lib/auth'
-import { CONTACT_KIND, CHANNELS, type Contact, labelOf, whatsappLink, fmtDate } from '@/lib/crm'
+import {
+  CONTACT_KIND,
+  CHANNELS,
+  SEGMENTS,
+  type Contact,
+  labelOf,
+  whatsappLink,
+  fmtDate,
+} from '@/lib/crm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -19,6 +27,7 @@ type FormState = {
   company: string
   kind: string
   source: string
+  segment: string
   city: string
   state: string
   notes: string
@@ -32,6 +41,7 @@ const EMPTY: FormState = {
   company: '',
   kind: 'pessoa_fisica',
   source: '',
+  segment: '',
   city: '',
   state: '',
   notes: '',
@@ -74,6 +84,7 @@ export default function Contatos() {
       company: c.company ?? '',
       kind: c.kind ?? 'pessoa_fisica',
       source: c.source ?? '',
+      segment: c.segment ?? '',
       city: c.city ?? '',
       state: c.state ?? '',
       notes: c.notes ?? '',
@@ -229,6 +240,13 @@ export default function Contatos() {
                 value={form.source}
                 onChange={(v) => setForm({ ...form, source: v })}
                 options={CHANNELS}
+              />
+            </Field>
+            <Field label="Interesse">
+              <NativeSelect
+                value={form.segment}
+                onChange={(v) => setForm({ ...form, segment: v })}
+                options={SEGMENTS}
               />
             </Field>
             <Field label="WhatsApp / telefone">

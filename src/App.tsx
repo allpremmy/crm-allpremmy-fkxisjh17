@@ -15,6 +15,7 @@ import Pedidos from './pages/Pedidos'
 import PosVenda from './pages/PosVenda'
 import Catalogo from './pages/Catalogo'
 import Metas from './pages/Metas'
+import Recuperacao from './pages/Recuperacao'
 import { AuthProvider, useAuth } from './lib/auth'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
@@ -69,6 +70,7 @@ const App = () => (
             <Route path="/contatos" element={<Contatos />} />
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/pos-venda" element={<PosVenda />} />
+            <Route path="/recuperacao" element={<Recuperacao />} />
             <Route path="/catalogo" element={<Catalogo />} />
             <Route path="/metas" element={<Metas />} />
           </Route>

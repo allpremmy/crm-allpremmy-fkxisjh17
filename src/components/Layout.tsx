@@ -10,6 +10,7 @@ import {
   Receipt,
   RotateCcw,
   Target,
+  Undo2,
   Users,
   X,
 } from 'lucide-react'
@@ -24,6 +25,7 @@ const NAV = [
   { to: '/contatos', label: 'Contatos', icon: Users },
   { to: '/pedidos', label: 'Pedidos', icon: Receipt },
   { to: '/pos-venda', label: 'Pós-venda', icon: RotateCcw },
+  { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
   { to: '/catalogo', label: 'Catálogo', icon: Package },
   { to: '/metas', label: 'Metas', icon: Target },
 ]

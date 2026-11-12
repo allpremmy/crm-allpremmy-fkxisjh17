@@ -29,19 +29,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -95,25 +90,14 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "pessoa_fisica",
-            "loja_revenda"
-          ]
+          "selectValues": ["pessoa_fisica", "loja_revenda"]
         },
         {
           "name": "source",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "loja",
-            "whatsapp",
-            "instagram",
-            "site",
-            "atacado",
-            "indicacao",
-            "outro"
-          ]
+          "selectValues": ["loja", "whatsapp", "instagram", "site", "atacado", "indicacao", "outro"]
         },
         {
           "name": "city",
@@ -145,30 +129,21 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "segment",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "vestuario",
-            "perfumaria",
-            "ambos"
-          ]
+          "selectValues": ["vestuario", "perfumaria", "ambos"]
         },
         {
           "name": "last_purchase_at",
@@ -228,14 +203,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "PP",
-            "P",
-            "M",
-            "G",
-            "GG",
-            "XGG"
-          ]
+          "selectValues": ["PP", "P", "M", "G", "GG", "XGG"]
         },
         {
           "name": "colors",
@@ -272,29 +240,21 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "segment",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "vestuario",
-            "perfumaria"
-          ]
+          "selectValues": ["vestuario", "perfumaria"]
         },
         {
           "name": "reorder_days",
@@ -303,9 +263,7 @@
           "system": false
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_products_sku ON products (sku)"
-      ]
+      "indexes": ["CREATE INDEX idx_products_sku ON products (sku)"]
     },
     {
       "name": "deals",
@@ -357,15 +315,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "loja",
-            "whatsapp",
-            "instagram",
-            "site",
-            "atacado",
-            "indicacao",
-            "outro"
-          ]
+          "selectValues": ["loja", "whatsapp", "instagram", "site", "atacado", "indicacao", "outro"]
         },
         {
           "name": "expected_close",
@@ -397,30 +347,21 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "segment",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "vestuario",
-            "perfumaria",
-            "ambos"
-          ]
+          "selectValues": ["vestuario", "perfumaria", "ambos"]
         },
         {
           "name": "score",
@@ -487,14 +428,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "ligacao",
-            "whatsapp",
-            "email",
-            "visita",
-            "reuniao",
-            "tarefa"
-          ]
+          "selectValues": ["ligacao", "whatsapp", "email", "visita", "reuniao", "tarefa"]
         },
         {
           "name": "contact",
@@ -540,19 +474,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -596,29 +525,14 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "rascunho",
-            "confirmado",
-            "producao",
-            "enviado",
-            "entregue",
-            "cancelado"
-          ]
+          "selectValues": ["rascunho", "confirmado", "producao", "enviado", "entregue", "cancelado"]
         },
         {
           "name": "channel",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "loja",
-            "whatsapp",
-            "instagram",
-            "site",
-            "atacado",
-            "indicacao",
-            "outro"
-          ]
+          "selectValues": ["loja", "whatsapp", "instagram", "site", "atacado", "indicacao", "outro"]
         },
         {
           "name": "total",
@@ -662,19 +576,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -719,15 +628,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "PP",
-            "P",
-            "M",
-            "G",
-            "GG",
-            "XGG",
-            "unico"
-          ]
+          "selectValues": ["PP", "P", "M", "G", "GG", "XGG", "unico"]
         },
         {
           "name": "color",
@@ -752,24 +653,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_order_items_order ON order_items (order)"
-      ]
+      "indexes": ["CREATE INDEX idx_order_items_order ON order_items (order)"]
     },
     {
       "name": "after_sales",
@@ -801,24 +695,14 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "troca",
-            "devolucao",
-            "defeito",
-            "ajuste"
-          ]
+          "selectValues": ["troca", "devolucao", "defeito", "ajuste"]
         },
         {
           "name": "status",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "aberto",
-            "em_analise",
-            "resolvido",
-            "recusado"
-          ]
+          "selectValues": ["aberto", "em_analise", "resolvido", "recusado"]
         },
         {
           "name": "reason",
@@ -856,24 +740,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_after_sales_status ON after_sales (status)"
-      ]
+      "indexes": ["CREATE INDEX idx_after_sales_status ON after_sales (status)"]
     },
     {
       "name": "goals",
@@ -922,24 +799,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_goals_period ON goals (period)"
-      ]
+      "indexes": ["CREATE INDEX idx_goals_period ON goals (period)"]
     }
   ]
 }
