@@ -5,26 +5,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CRM AllPremmy</title>
-    <meta name="description" content="CRM da AllPremmy — funil de vendas, contatos, pedidos e pós-venda" />
+    <meta
+      name="description"
+      content="CRM da AllPremmy — funil de vendas, contatos, pedidos e pós-venda"
+    />
     <meta name="author" content="AllPremmy" />
     <meta property="og:image" content="/og-image.png" />
-    <script>
-      window.addEventListener('error', function (e) {
-        var d = document.getElementById('boot-error')
-        if (!d) {
-          d = document.createElement('pre')
-          d.id = 'boot-error'
-          d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;color:#b91c1c;padding:16px;white-space:pre-wrap;font:12px monospace;overflow:auto'
-          document.body.appendChild(d)
-        }
-        d.textContent += 'ERROR: ' + (e.message || '') + '\n' + (e.filename || '') + ':' + (e.lineno || '') + '\n\n'
-      })
-      window.addEventListener('unhandledrejection', function (e) {
-        var d = document.getElementById('boot-error')
-        if (!d) return
-        d.textContent += 'PROMISE: ' + ((e.reason && (e.reason.message || e.reason)) || '') + '\n\n'
-      })
-    </script>
   </head>
 
   <body>
