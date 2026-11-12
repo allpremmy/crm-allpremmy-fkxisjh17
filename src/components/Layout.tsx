@@ -86,13 +86,18 @@ export default function Layout() {
         <Brand />
         <div className="flex-1">{links}</div>
         <div className="border-t p-3">
-          <div className="mb-2 px-2 text-xs text-slate-500">
+          <NavLink
+            to="/minha-conta"
+            onClick={() => setOpen(false)}
+            className="mb-2 block rounded-lg px-2 py-2 text-xs text-slate-500 hover:bg-slate-100"
+          >
             <p className="font-medium text-slate-700">{user?.name || 'Equipe'}</p>
             <p className="truncate">{user?.email}</p>
             <p className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-600">
               {isAdmin ? 'Administrador' : 'Vendedor'}
             </p>
-          </div>
+            <p className="mt-1 text-[11px] text-slate-400">Trocar senha →</p>
+          </NavLink>
           <Button
             variant="ghost"
             size="sm"

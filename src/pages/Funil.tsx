@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Trash2 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { useList } from '@/lib/useList'
-import { useAuth } from '@/lib/auth'
+import { useAuth, type AuthUser } from '@/lib/auth'
 import {
   STAGES,
   OPEN_STAGES,
@@ -29,6 +29,7 @@ type FormState = {
   id?: string
   title: string
   contact: string
+  owner: string
   value: string
   channel: string
   segment: string
@@ -44,6 +45,7 @@ type FormState = {
 const EMPTY: FormState = {
   title: '',
   contact: '',
+  owner: '',
   value: '',
   channel: '',
   segment: '',
@@ -57,7 +59,7 @@ const EMPTY: FormState = {
 }
 
 export default function Funil() {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const {
     items: deals,
     loading,
@@ -67,6 +69,7 @@ export default function Funil() {
     expand: 'contact',
   })
   const { items: contacts } = useList<Contact>('contacts', { sort: 'name' })
+  const { items: team } = useList<AuthUser>('users', { sort: 'name', skip: !isAdmin })
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY)
   const [saving, setSaving] = useState(false)
@@ -82,7 +85,7 @@ export default function Funil() {
   }, [deals, hideClosed])
 
   function openNew() {
-    setForm({ ...EMPTY, expected_close: todayInput() })
+    setForm({ ...EMPTY, expected_close: todayInput(), owner: user?.id ?? '' })
     setError('')
     setOpen(true)
   }
@@ -92,6 +95,7 @@ export default function Funil() {
       id: d.id,
       title: d.title ?? '',
       contact: d.contact ?? '',
+      owner: d.owner ?? '',
       value: d.value ? String(d.value) : '',
       channel: d.channel ?? '',
       segment: d.segment ?? '',
@@ -122,13 +126,14 @@ export default function Funil() {
     }
     setSaving(true)
     setError('')
-    const { id, contact, ...rest } = form
+    const { id, contact, owner, ...rest } = form
     const fit = Number(form.score_fit) || 0
     const intent = Number(form.score_intent) || 0
     const payload: Record<string, any> = {
       ...rest,
       value: form.value ? Number(form.value) : 0,
       contact,
+      owner: owner || user?.id,
       score_fit: fit,
       score_intent: intent,
       score: Math.min(100, fit + intent),
@@ -138,7 +143,7 @@ export default function Funil() {
     if (form.stage !== 'perdido') payload.loss_reason = ''
     try {
       if (id) await pb.collection('deals').update(id, payload)
-      else await pb.collection('deals').create({ ...payload, owner: user?.id })
+      else await pb.collection('deals').create(payload)
       setOpen(false)
       await reload()
     } catch (e) {
@@ -271,6 +276,9 @@ export default function Funil() {
                             <p className="mt-1 text-xs text-muted-foreground">
                               {d.expand?.contact?.name || 'Sem contato'}
                               {d.segment ? ` · ${labelOf(SEGMENTS, d.segment)}` : ''}
+                              {isAdmin && d.owner
+                                ? ` · ${team.find((t) => t.id === d.owner)?.name || 'equipe'}`
+                                : ''}
                             </p>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               <Pill label={brl(d.value)} className="bg-slate-900 text-white" />
@@ -365,6 +373,18 @@ export default function Funil() {
                 options={contacts.map((c) => ({ value: c.id, label: c.name }))}
                 placeholder="Selecione o contato"
               />
+            </Field>
+            <Field label="Responsável">
+              {isAdmin ? (
+                <NativeSelect
+                  value={form.owner}
+                  onChange={(v) => setForm({ ...form, owner: v })}
+                  options={team.map((t) => ({ value: t.id, label: t.name || t.email }))}
+                  placeholder="Sem responsável"
+                />
+              ) : (
+                <Input value={user?.name || user?.email || ''} readOnly />
+              )}
             </Field>
             <Field label="Etapa">
               <NativeSelect
