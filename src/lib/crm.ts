@@ -41,9 +41,27 @@ export type Deal = {
   loss_reason?: string
   notes?: string
   owner?: string
+  segment?: string
+  score?: number
+  score_fit?: number
+  score_intent?: number
+  first_contact_at?: string
+  next_action_at?: string
+  touch_count?: number
   created: string
+  updated: string
   expand?: { contact?: Contact }
 }
+
+export const LOSS_REASONS = [
+  { value: 'preco', label: 'Preço' },
+  { value: 'estoque', label: 'Estoque / tamanho' },
+  { value: 'prazo', label: 'Prazo de entrega' },
+  { value: 'silencio', label: 'Cliente sumiu' },
+  { value: 'concorrente', label: 'Comprou no concorrente' },
+  { value: 'desistiu', label: 'Desistiu da compra' },
+  { value: 'outro', label: 'Outro' },
+]
 
 export type Activity = {
   id: string
@@ -111,16 +129,103 @@ export type Goal = {
   notes?: string
 }
 
+// Funil no padrão Kommo: 7 etapas, cada uma com critério de saída e SLA (em horas)
 export const STAGES = [
-  { value: 'novo', label: 'Novo lead', chip: 'bg-slate-100 text-slate-700' },
-  { value: 'contato', label: 'Contato feito', chip: 'bg-sky-100 text-sky-700' },
-  { value: 'proposta', label: 'Proposta', chip: 'bg-indigo-100 text-indigo-700' },
-  { value: 'negociacao', label: 'Negociação', chip: 'bg-amber-100 text-amber-800' },
-  { value: 'ganho', label: 'Ganho', chip: 'bg-emerald-100 text-emerald-700' },
-  { value: 'perdido', label: 'Perdido', chip: 'bg-rose-100 text-rose-700' },
+  {
+    value: 'novo',
+    label: 'Novo lead',
+    chip: 'bg-slate-100 text-slate-700',
+    exit: 'Primeiro contato feito',
+    sla: 1,
+    slaText: '5 min WhatsApp · 1 h site',
+  },
+  {
+    value: 'contato',
+    label: 'Contato feito',
+    chip: 'bg-sky-100 text-sky-700',
+    exit: 'Dados mínimos preenchidos',
+    sla: 24,
+    slaText: '24 h',
+  },
+  {
+    value: 'qualificado',
+    label: 'Qualificado',
+    chip: 'bg-cyan-100 text-cyan-800',
+    exit: 'Proposta ou amostra enviada',
+    sla: 48,
+    slaText: '48 h',
+  },
+  {
+    value: 'proposta',
+    label: 'Proposta enviada',
+    chip: 'bg-indigo-100 text-indigo-700',
+    exit: 'Objeção mapeada',
+    sla: 72,
+    slaText: '3 dias',
+  },
+  {
+    value: 'negociacao',
+    label: 'Negociação',
+    chip: 'bg-amber-100 text-amber-800',
+    exit: 'Decisão registrada',
+    sla: 168,
+    slaText: '7 dias',
+  },
+  {
+    value: 'ganho',
+    label: 'Ganho',
+    chip: 'bg-emerald-100 text-emerald-700',
+    exit: 'Venda fechada com valor e canal',
+    sla: 0,
+    slaText: '—',
+  },
+  {
+    value: 'perdido',
+    label: 'Perdido',
+    chip: 'bg-rose-100 text-rose-700',
+    exit: 'Motivo obrigatório',
+    sla: 0,
+    slaText: '—',
+  },
 ]
 
-export const OPEN_STAGES = ['novo', 'contato', 'proposta', 'negociacao']
+export const OPEN_STAGES = ['novo', 'contato', 'qualificado', 'proposta', 'negociacao']
+
+export const SEGMENTS = [
+  { value: 'vestuario', label: 'Vestuário' },
+  { value: 'perfumaria', label: 'Perfumaria' },
+  { value: 'ambos', label: 'Vestuário + Perfumaria' },
+]
+
+export const PRODUCT_SEGMENTS = [
+  { value: 'vestuario', label: 'Vestuário' },
+  { value: 'perfumaria', label: 'Perfumaria' },
+]
+
+// Score Kommo: Fit (0-50) + Intenção (0-50)
+export const SCORE_BANDS = [
+  {
+    min: 70,
+    label: 'Quente',
+    chip: 'bg-rose-100 text-rose-700',
+    action: 'Contato humano em até 1 h',
+  },
+  { min: 31, label: 'Morno', chip: 'bg-amber-100 text-amber-800', action: 'Follow-up ativo' },
+  { min: 0, label: 'Frio', chip: 'bg-slate-100 text-slate-600', action: 'Nutrir' },
+]
+
+export function scoreBand(score?: number | null) {
+  const s = typeof score === 'number' ? score : 0
+  return SCORE_BANDS.find((b) => s >= b.min) ?? SCORE_BANDS[2]
+}
+
+/** Horas paradas na etapa atual, a partir do último update. */
+export function hoursInStage(deal: { updated?: string; created?: string }): number {
+  const ref = deal.updated || deal.created
+  if (!ref) return 0
+  const d = new Date(ref.replace(' ', 'T'))
+  return Math.max(0, Math.round((Date.now() - d.getTime()) / 36e5))
+}
 
 export const CHANNELS = [
   { value: 'loja', label: 'Loja física' },
@@ -177,6 +282,7 @@ export const CATEGORIES = [
   { value: 'terno', label: 'Terno' },
   { value: 'jaqueta', label: 'Jaqueta' },
   { value: 'acessorio', label: 'Acessório' },
+  { value: 'perfume', label: 'Perfume' },
   { value: 'outro', label: 'Outro' },
 ]
 
