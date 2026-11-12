@@ -1,13 +1,30 @@
 <!-- HTML template for the frontend react app: https://developer.mozilla.org/en-US/docs/Web/HTML -->
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Um incrível projeto do Skip</title>
-    <meta name="description" content="Projeto gerado usando Skip (https://goskip.dev)" />
-    <meta name="author" content="Skip (https://goskip.dev)" />
+    <title>CRM AllPremmy</title>
+    <meta name="description" content="CRM da AllPremmy — funil de vendas, contatos, pedidos e pós-venda" />
+    <meta name="author" content="AllPremmy" />
     <meta property="og:image" content="/og-image.png" />
+    <script>
+      window.addEventListener('error', function (e) {
+        var d = document.getElementById('boot-error')
+        if (!d) {
+          d = document.createElement('pre')
+          d.id = 'boot-error'
+          d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;color:#b91c1c;padding:16px;white-space:pre-wrap;font:12px monospace;overflow:auto'
+          document.body.appendChild(d)
+        }
+        d.textContent += 'ERROR: ' + (e.message || '') + '\n' + (e.filename || '') + ':' + (e.lineno || '') + '\n\n'
+      })
+      window.addEventListener('unhandledrejection', function (e) {
+        var d = document.getElementById('boot-error')
+        if (!d) return
+        d.textContent += 'PROMISE: ' + ((e.reason && (e.reason.message || e.reason)) || '') + '\n\n'
+      })
+    </script>
   </head>
 
   <body>

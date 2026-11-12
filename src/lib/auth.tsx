@@ -19,21 +19,24 @@ const Ctx = createContext<AuthCtx>({
   signOut: () => {},
 })
 
+function currentUser(): AuthUser | null {
+  const store = pb.authStore as unknown as { record?: AuthUser; model?: AuthUser }
+  return store.record ?? store.model ?? null
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(
-    (pb.authStore.record as AuthUser | null) ?? null,
-  )
+  const [user, setUser] = useState<AuthUser | null>(currentUser())
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
     const unsub = pb.authStore.onChange(() => {
-      setUser((pb.authStore.record as AuthUser | null) ?? null)
+      setUser(currentUser())
     })
-    pb.authStore
-      .collection('users')
+    pb.collection('users')
       .authRefresh()
       .catch(() => {
         if (!pb.authStore.isValid) pb.authStore.clear()
+        setUser(null)
       })
       .finally(() => setReady(true))
     return () => unsub()
