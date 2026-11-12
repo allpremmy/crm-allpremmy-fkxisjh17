@@ -1,8 +1,18 @@
 import { useMemo, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { DownloadCloud, Trash2 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { useList } from '@/lib/useList'
-import { CATEGORIES, PRODUCT_SEGMENTS, SIZES, brl, labelOf, type Product } from '@/lib/crm'
+import { useAuth } from '@/lib/auth'
+import {
+  CATEGORIES,
+  PRODUCT_SEGMENTS,
+  SIZES,
+  brl,
+  fmtDate,
+  labelOf,
+  stockStatus,
+  type Product,
+} from '@/lib/crm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -19,6 +29,8 @@ type FormState = {
   colors: string
   price: string
   cost: string
+  stock: string
+  stock_min: string
   reorder_days: string
   active: boolean
   notes: string
@@ -33,26 +45,51 @@ const EMPTY: FormState = {
   colors: '',
   price: '',
   cost: '',
+  stock: '',
+  stock_min: '',
   reorder_days: '',
   active: true,
   notes: '',
 }
 
 export default function Catalogo() {
+  const { isAdmin } = useAuth()
   const { items, loading, reload } = useList<Product>('products', { sort: 'name' })
   const [q, setQ] = useState('')
+  const [segment, setSegment] = useState('')
+  const [stockFilter, setStockFilter] = useState('')
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [syncing, setSyncing] = useState(false)
+  const [syncMsg, setSyncMsg] = useState('')
 
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase()
-    if (!term) return items
-    return items.filter((p) =>
-      [p.name, p.sku, p.colors].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)),
-    )
-  }, [items, q])
+    return items.filter((p) => {
+      if (segment && p.segment !== segment) return false
+      if (stockFilter === 'baixo') {
+        const st = stockStatus(p)
+        if (st.label !== 'Baixo' && st.label !== 'Esgotado') return false
+      }
+      if (stockFilter === 'esgotado' && stockStatus(p).label !== 'Esgotado') return false
+      if (!term) return true
+      return [p.name, p.sku, p.colors]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term))
+    })
+  }, [items, q, segment, stockFilter])
+
+  const lowCount = items.filter((p) => {
+    const l = stockStatus(p).label
+    return l === 'Baixo' || l === 'Esgotado'
+  }).length
+  const syncedAt = items
+    .map((p) => p.tiny_synced_at || '')
+    .filter(Boolean)
+    .sort()
+    .pop()
 
   function openNew() {
     setForm(EMPTY)
@@ -71,6 +108,8 @@ export default function Catalogo() {
       colors: p.colors ?? '',
       price: p.price ? String(p.price) : '',
       cost: p.cost ? String(p.cost) : '',
+      stock: typeof p.stock === 'number' ? String(p.stock) : '',
+      stock_min: p.stock_min ? String(p.stock_min) : '',
       reorder_days: p.reorder_days ? String(p.reorder_days) : '',
       active: p.active ?? true,
       notes: p.notes ?? '',
@@ -98,6 +137,8 @@ export default function Catalogo() {
       ...rest,
       price: form.price ? Number(form.price) : 0,
       cost: form.cost ? Number(form.cost) : 0,
+      stock: form.stock ? Number(form.stock) : 0,
+      stock_min: form.stock_min ? Number(form.stock_min) : 0,
       reorder_days: form.reorder_days ? Number(form.reorder_days) : 0,
     }
     try {
@@ -122,65 +163,130 @@ export default function Catalogo() {
     }
   }
 
+  async function syncTiny() {
+    setSyncing(true)
+    setSyncMsg('')
+    try {
+      const res = await pb.send('/backend/v1/tiny/sync', { method: 'POST', body: { days: 365 } })
+      setSyncMsg(
+        `Tiny: ${res.created} novos, ${res.updated} atualizados${res.errors?.length ? ` · ${res.errors.length} aviso(s)` : ''}`,
+      )
+      await reload()
+    } catch (e: any) {
+      setSyncMsg(getErrorMessage(e))
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageTitle
-        title="Catálogo"
-        subtitle={`${items.length} peças cadastradas`}
+        title="Catálogo e estoque"
+        subtitle={`${items.length} peças${lowCount ? ` · ${lowCount} em falta ou baixo` : ''}${
+          syncedAt ? ` · Tiny em ${fmtDate(syncedAt)}` : ''
+        }`}
         action={{ label: 'Nova peça', onClick: openNew }}
       />
 
-      <Input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Buscar peça, SKU ou cor…"
-        className="max-w-md"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Buscar peça, SKU ou cor…"
+          className="max-w-xs"
+        />
+        <div className="w-44">
+          <NativeSelect
+            value={segment}
+            onChange={setSegment}
+            options={PRODUCT_SEGMENTS}
+            placeholder="Todos os segmentos"
+          />
+        </div>
+        <div className="w-44">
+          <NativeSelect
+            value={stockFilter}
+            onChange={setStockFilter}
+            options={[
+              { value: 'baixo', label: 'Estoque baixo' },
+              { value: 'esgotado', label: 'Esgotado' },
+            ]}
+            placeholder="Todo o estoque"
+          />
+        </div>
+        {isAdmin ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={syncTiny}
+            disabled={syncing}
+            className="ml-auto"
+          >
+            <DownloadCloud className="h-4 w-4" />
+            {syncing ? 'Sincronizando…' : 'Sincronizar Tiny'}
+          </Button>
+        ) : null}
+      </div>
+
+      {syncMsg ? <p className="text-xs text-muted-foreground">{syncMsg}</p> : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : visible.length === 0 ? (
         <Empty>
           {items.length === 0
-            ? 'Nenhuma peça no catálogo. Cadastre as peças que você vende.'
+            ? 'Nenhuma peça no catálogo. Cadastre as peças ou sincronize com o Tiny.'
             : 'Nenhuma peça encontrada.'}
         </Empty>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-white">
-          {visible.map((p) => (
-            <Row key={p.id}>
-              <div className="min-w-0 flex-1" onClick={() => openEdit(p)}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium">{p.name}</p>
-                  {p.category ? (
+          {visible.map((p) => {
+            const st = stockStatus(p)
+            return (
+              <Row key={p.id}>
+                <div className="min-w-0 flex-1" onClick={() => openEdit(p)}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{p.name}</p>
+                    {p.category ? (
+                      <Pill
+                        label={labelOf(CATEGORIES, p.category)}
+                        className="bg-slate-100 text-slate-700"
+                      />
+                    ) : null}
+                    {p.segment === 'perfumaria' ? (
+                      <Pill label="Perfumaria" className="bg-violet-50 text-violet-700" />
+                    ) : null}
                     <Pill
-                      label={labelOf(CATEGORIES, p.category)}
-                      className="bg-slate-100 text-slate-700"
+                      label={`${st.label}${st.value !== null ? ` · ${st.value}` : ''}`}
+                      className={st.chip}
                     />
-                  ) : null}
-                  {p.segment === 'perfumaria' ? (
-                    <Pill label="Perfumaria" className="bg-violet-50 text-violet-700" />
-                  ) : null}
-                  {p.active === false ? (
-                    <Pill label="Inativo" className="bg-rose-50 text-rose-700" />
-                  ) : null}
+                    {p.active === false ? (
+                      <Pill label="Inativo" className="bg-rose-50 text-rose-700" />
+                    ) : null}
+                    {p.tiny_id ? (
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">
+                        Tiny {p.tiny_id}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {[p.sku, p.colors, p.sizes?.length ? `tam. ${p.sizes.join('/')}` : null]
+                      .filter(Boolean)
+                      .join(' · ') || 'Sem detalhes'}
+                  </p>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {[p.sku, p.colors, p.sizes?.length ? `tam. ${p.sizes.join('/')}` : null]
-                    .filter(Boolean)
-                    .join(' · ') || 'Sem detalhes'}
-                </p>
-              </div>
-              <p className="font-semibold">{brl(p.price)}</p>
-              <button
-                onClick={() => remove(p)}
-                className="rounded-md p-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
-                title="Excluir"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </Row>
-          ))}
+                <p className="font-semibold">{brl(p.price)}</p>
+                <button
+                  onClick={() => remove(p)}
+                  className="rounded-md p-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
+                  title="Excluir"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </Row>
+            )
+          })}
         </div>
       )}
 
@@ -224,6 +330,24 @@ export default function Catalogo() {
                 min={0}
                 value={form.reorder_days}
                 onChange={(e) => setForm({ ...form, reorder_days: e.target.value })}
+              />
+            </Field>
+            <Field label="Estoque atual">
+              <Input
+                type="number"
+                min={0}
+                value={form.stock}
+                onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                placeholder="0"
+              />
+            </Field>
+            <Field label="Estoque mínimo" hint="Abaixo disso a peça entra em alerta.">
+              <Input
+                type="number"
+                min={0}
+                value={form.stock_min}
+                onChange={(e) => setForm({ ...form, stock_min: e.target.value })}
+                placeholder="0"
               />
             </Field>
             <Field label="Preço de venda (R$)">

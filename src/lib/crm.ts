@@ -13,6 +13,12 @@ export type Contact = {
   state?: string
   notes?: string
   owner?: string
+  segment?: string
+  last_purchase_at?: string
+  utm_source?: string
+  utm_medium?: string
+  utm_campaign?: string
+  whatsapp_labels?: string
   created: string
   updated: string
 }
@@ -30,6 +36,11 @@ export type Product = {
   notes?: string
   segment?: string
   reorder_days?: number
+  stock?: number
+  stock_min?: number
+  tiny_id?: string
+  tiny_synced_at?: string
+  variation?: string
 }
 
 export type Deal = {
@@ -50,6 +61,9 @@ export type Deal = {
   first_contact_at?: string
   next_action_at?: string
   touch_count?: number
+  cadence_step?: number
+  cadence_next_at?: string
+  cadence_paused?: boolean
   created: string
   updated: string
   expand?: { contact?: Contact }
@@ -75,7 +89,7 @@ export type Activity = {
   done?: boolean
   notes?: string
   owner?: string
-  expand?: { contact?: Contact }
+  expand?: { contact?: Contact; deal?: Deal }
 }
 
 export type Order = {
@@ -308,7 +322,7 @@ export function brl(value?: number | null): string {
 
 export function fmtDate(value?: string | null): string {
   if (!value) return '—'
-  const d = new Date(value.replace(' ', 'T'))
+  const d = new Date(value.length <= 10 ? `${value}T00:00:00` : value.replace(' ', 'T'))
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('pt-BR')
 }
@@ -369,4 +383,14 @@ export function whatsappLink(phone?: string | null): string | null {
   const d = digits(phone)
   if (d.length < 10) return null
   return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`
+}
+
+/** Situação de estoque de uma peça, a partir de stock/stock_min. */
+export function stockStatus(p: { stock?: number; stock_min?: number }) {
+  const s = typeof p.stock === 'number' ? p.stock : null
+  if (s === null) return { label: 'Sem estoque', chip: 'bg-slate-100 text-slate-600', value: null }
+  const min = p.stock_min || 0
+  if (s <= 0) return { label: 'Esgotado', chip: 'bg-rose-100 text-rose-700', value: s }
+  if (min && s <= min) return { label: 'Baixo', chip: 'bg-amber-100 text-amber-800', value: s }
+  return { label: 'Disponível', chip: 'bg-emerald-100 text-emerald-700', value: s }
 }

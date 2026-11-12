@@ -11,7 +11,9 @@ import {
   RotateCcw,
   ShieldCheck,
   Target,
+  TrendingUp,
   Undo2,
+  Upload,
   Users,
   X,
 } from 'lucide-react'
@@ -23,9 +25,11 @@ type NavItem = { to: string; label: string; icon: typeof BarChart3; adminOnly?: 
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Painel', icon: BarChart3 },
+  { to: '/relatorios', label: 'Resultados', icon: TrendingUp },
   { to: '/funil', label: 'Funil', icon: Columns3 },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
   { to: '/contatos', label: 'Contatos', icon: Users },
+  { to: '/contatos/importar', label: 'Importar contatos', icon: Upload },
   { to: '/pedidos', label: 'Pedidos', icon: Receipt },
   { to: '/pos-venda', label: 'Pós-venda', icon: RotateCcw },
   { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
@@ -106,7 +110,7 @@ export default function Layout() {
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl">
+          <div className="absolute inset-y-0 left-0 w-64 overflow-y-auto bg-white shadow-xl">
             <div className="flex items-center justify-between">
               <Brand />
               <button className="mr-3 rounded p-2" onClick={() => setOpen(false)}>

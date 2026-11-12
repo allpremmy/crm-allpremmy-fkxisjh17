@@ -11,11 +11,13 @@ import Login from './pages/Login'
 import Funil from './pages/Funil'
 import Tarefas from './pages/Tarefas'
 import Contatos from './pages/Contatos'
+import ImportarContatos from './pages/ImportarContatos'
 import Pedidos from './pages/Pedidos'
 import PosVenda from './pages/PosVenda'
 import Catalogo from './pages/Catalogo'
 import Metas from './pages/Metas'
 import Recuperacao from './pages/Recuperacao'
+import Relatorios from './pages/Relatorios'
 import Equipe from './pages/Equipe'
 import { AuthProvider, useAuth } from './lib/auth'
 
@@ -66,9 +68,11 @@ const App = () => (
             }
           >
             <Route path="/" element={<Index />} />
+            <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/funil" element={<Funil />} />
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/contatos" element={<Contatos />} />
+            <Route path="/contatos/importar" element={<ImportarContatos />} />
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/pos-venda" element={<PosVenda />} />
             <Route path="/recuperacao" element={<Recuperacao />} />
