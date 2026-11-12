@@ -4,22 +4,31 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui-kit'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
+import pb from '@/lib/pocketbase/client'
 
 export default function Login() {
   const { signIn, signUp } = useAuth()
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const [sent, setSent] = useState('')
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
+    setSent('')
     try {
-      if (mode === 'up') await signUp(name || email.split('@')[0], email, password)
+      if (mode === 'forgot') {
+        await pb.collection('users').requestPasswordReset(email.trim())
+        setSent(
+          'Se este e-mail estiver cadastrado, o link para criar uma nova senha chega em instantes.',
+        )
+      } else if (mode === 'up') await signUp(name || email.split('@')[0], email, password)
       else await signIn(email, password)
     } catch (err) {
       setError(getErrorMessage(err))
@@ -39,7 +48,9 @@ export default function Login() {
           <p className="mt-1 text-sm text-muted-foreground">
             {mode === 'in'
               ? 'Entre com seu e-mail para acessar o funil e os pedidos.'
-              : 'Crie seu acesso de equipe para começar.'}
+              : mode === 'up'
+                ? 'Crie seu acesso de equipe para começar.'
+                : 'Informe seu e-mail para receber o link de redefinição.'}
           </p>
         </div>
 
@@ -62,36 +73,62 @@ export default function Login() {
               placeholder="voce@allpremmy.com"
             />
           </Field>
-          <Field label="Senha" hint={mode === 'up' ? 'Mínimo de 8 caracteres.' : undefined}>
-            <Input
-              type="password"
-              required
-              minLength={mode === 'up' ? 8 : undefined}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-          </Field>
+          {mode === 'forgot' ? null : (
+            <Field label="Senha" hint={mode === 'up' ? 'Mínimo de 8 caracteres.' : undefined}>
+              <Input
+                type="password"
+                required
+                minLength={mode === 'up' ? 8 : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </Field>
+          )}
 
           {error ? (
             <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
           ) : null}
+          {sent ? (
+            <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{sent}</p>
+          ) : null}
 
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? 'Aguarde…' : mode === 'in' ? 'Entrar' : 'Criar acesso'}
+            {busy
+              ? 'Aguarde…'
+              : mode === 'in'
+                ? 'Entrar'
+                : mode === 'up'
+                  ? 'Criar acesso'
+                  : 'Enviar link'}
           </Button>
         </form>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === 'in' ? 'up' : 'in')
-            setError('')
-          }}
-          className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground"
-        >
-          {mode === 'in' ? 'Não tem acesso? Criar um usuário' : 'Já tem acesso? Entrar'}
-        </button>
+        <div className="mt-4 space-y-2 text-center text-sm">
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === 'in' ? 'up' : 'in')
+              setError('')
+              setSent('')
+            }}
+            className="w-full text-muted-foreground hover:text-foreground"
+          >
+            {mode === 'in' ? 'Não tem acesso? Criar um usuário' : 'Já tem acesso? Entrar'}
+          </button>
+          {mode === 'in' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('forgot')
+                setError('')
+              }}
+              className="w-full text-muted-foreground hover:text-foreground"
+            >
+              Esqueci minha senha
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   )

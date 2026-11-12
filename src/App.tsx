@@ -19,6 +19,9 @@ import Metas from './pages/Metas'
 import Recuperacao from './pages/Recuperacao'
 import Relatorios from './pages/Relatorios'
 import Equipe from './pages/Equipe'
+import ResetPassword from './pages/ResetPassword'
+import VerifyEmail from './pages/VerifyEmail'
+import ConfirmEmailChange from './pages/ConfirmEmailChange'
 import { AuthProvider, useAuth } from './lib/auth'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
@@ -60,6 +63,9 @@ const App = () => (
               </PublicOnly>
             }
           />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/confirm-email-change" element={<ConfirmEmailChange />} />
           <Route
             element={
               <Guard>
