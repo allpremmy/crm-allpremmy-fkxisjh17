@@ -22,5 +22,27 @@ routerAdd('POST', '/backend/v1/manutencao/limpar-teste', (e) => {
     }
   }
 
-  return e.json(200, { ok: true, removed: removed })
+  // usuários de teste criados durante a validação do app
+  const apagados = []
+  const emails = [
+    'loja.alpha@teste.com',
+    'loja.nova@teste.com',
+    'cliente.novo@allpremmy.com.br',
+    'cliente.dois@allpremmy.com.br',
+    'revenda.teste@allpremmy.com.br',
+    'hacker.teste@allpremmy.com.br',
+  ]
+  for (let i = 0; i < emails.length; i++) {
+    try {
+      const u = $app.findAuthRecordByEmail('users', emails[i])
+      if (u) {
+        apagados.push(emails[i])
+        $app.delete(u)
+      }
+    } catch (_) {
+      // não existe: segue
+    }
+  }
+
+  return e.json(200, { ok: true, removed: removed, users: apagados })
 })
