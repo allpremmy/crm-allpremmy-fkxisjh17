@@ -45,10 +45,25 @@ routerAdd('GET', '/backend/v1/app/produtos', (e) => {
 
   let records = []
   try {
-    records = $app.findRecordsByFilter('products', filter, 'name', 0, 0)
+    records = $app.findRecordsByFilter('products', filter, '-stock,name', 0, 0)
   } catch (err) {
     throw new InternalServerError('Não foi possível ler o catálogo agora.')
   }
+
+  // quem tem estoque aparece primeiro; empatados, ordem alfabética
+  const comEstoque = []
+  const semEstoque = []
+  for (let i = 0; i < records.length; i++) {
+    if (records[i].getFloat('stock') > 0) comEstoque.push(records[i])
+    else semEstoque.push(records[i])
+  }
+  comEstoque.sort(function (a, b) {
+    return a.getString('name').localeCompare(b.getString('name'))
+  })
+  semEstoque.sort(function (a, b) {
+    return a.getString('name').localeCompare(b.getString('name'))
+  })
+  records = comEstoque.concat(semEstoque)
 
   const start = (page - 1) * perPage
   const slice = records.slice(start, start + perPage)
