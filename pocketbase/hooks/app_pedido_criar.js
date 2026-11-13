@@ -120,12 +120,22 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     contact.set('kind', tier === 'revendedor' ? 'loja_revenda' : 'pessoa_fisica')
     contact.set('source', 'app')
     contact.set('city', String(customer.city || '').slice(0, 80))
-    contact.set('state', String(customer.state || '').toUpperCase().slice(0, 2))
+    contact.set(
+      'state',
+      String(customer.state || '')
+        .toUpperCase()
+        .slice(0, 2),
+    )
     if (userRec) contact.set('owner', userRec.id)
     $app.save(contact)
   } else if (!contact.getString('city') && customer.city) {
     contact.set('city', String(customer.city).slice(0, 80))
-    contact.set('state', String(customer.state || '').toUpperCase().slice(0, 2))
+    contact.set(
+      'state',
+      String(customer.state || '')
+        .toUpperCase()
+        .slice(0, 2),
+    )
     $app.save(contact)
   }
 
@@ -137,7 +147,10 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   deal.set('stage', 'ganho')
   deal.set('channel', 'app')
   deal.set('value', totalCents / 100)
-  deal.set('segment', lines[0].product.getString('segment') === 'perfumaria' ? 'perfumaria' : 'vestuario')
+  deal.set(
+    'segment',
+    lines[0].product.getString('segment') === 'perfumaria' ? 'perfumaria' : 'vestuario',
+  )
   deal.set('closed_at', new DateTime().string())
   if (userRec) deal.set('owner', userRec.id)
   $app.save(deal)
