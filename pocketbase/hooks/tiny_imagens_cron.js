@@ -53,7 +53,14 @@ routerAdd('POST', '/backend/v1/tiny/imagens-cron', (e) => {
     }
   }
 
-  const pending = $app.findRecordsByFilter('products', 'tiny_id != "" && image_url = ""', '', 0, 0)
+  // maior estoque primeiro: são os produtos que o app realmente vende
+  const pending = $app.findRecordsByFilter(
+    'products',
+    'tiny_id != "" && image_url = ""',
+    '-stock',
+    0,
+    0,
+  )
   const before = pending.length
   const batch = pending.slice(0, limit)
   let updated = 0
