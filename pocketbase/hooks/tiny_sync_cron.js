@@ -176,6 +176,48 @@ routerAdd('POST', '/backend/v1/tiny/sync-cron', (e) => {
     return 'vestuario'
   }
 
+  const categoryOf = function (name, segment) {
+    const n = String(name || '').toLowerCase()
+    if (segment === 'perfumaria') return 'perfume'
+    if (n.indexOf('camiseta') >= 0 || n.indexOf('baby look') >= 0) return 'camiseta'
+    if (n.indexOf('camisa') >= 0) return 'camisa'
+    if (
+      n.indexOf('bermuda') >= 0 ||
+      n.indexOf('short') >= 0 ||
+      n.indexOf('cueca') >= 0 ||
+      n.indexOf('sunga') >= 0
+    ) {
+      return 'bermuda'
+    }
+    if (n.indexOf('calca') >= 0 || n.indexOf('calça') >= 0 || n.indexOf('jeans') >= 0) {
+      return 'calca'
+    }
+    if (
+      n.indexOf('jaqueta') >= 0 ||
+      n.indexOf('blazer') >= 0 ||
+      n.indexOf('casaco') >= 0 ||
+      n.indexOf('moletom') >= 0
+    ) {
+      return 'jaqueta'
+    }
+    if (n.indexOf('terno') >= 0 || n.indexOf('paleto') >= 0 || n.indexOf('paletó') >= 0) {
+      return 'terno'
+    }
+    if (
+      n.indexOf('cinto') >= 0 ||
+      n.indexOf('bone') >= 0 ||
+      n.indexOf('boné') >= 0 ||
+      n.indexOf('carteira') >= 0 ||
+      n.indexOf('meia') >= 0 ||
+      n.indexOf('gravata') >= 0 ||
+      n.indexOf('oculos') >= 0 ||
+      n.indexOf('óculos') >= 0
+    ) {
+      return 'acessorio'
+    }
+    return 'outro'
+  }
+
   const collection = $app.findCollectionByNameOrId('products')
   const all = $app.findRecordsByFilter('products', '', '', 0, 0)
   const byTinyId = {}
@@ -203,7 +245,9 @@ routerAdd('POST', '/backend/v1/tiny/sync-cron', (e) => {
       if (row.price > 0) rec.set('price', row.price)
       if (row.cost > 0) rec.set('cost', row.cost)
       if (row.variation) rec.set('variation', String(row.variation).slice(0, 120))
-      rec.set('segment', segmentOf(name))
+      const seg = segmentOf(name)
+      rec.set('segment', seg)
+      if (!rec.getString('category')) rec.set('category', categoryOf(name, seg))
       rec.set('tiny_api', 'v3')
       if (!existing) rec.set('active', true)
       rec.set('tiny_synced_at', nowIso)
