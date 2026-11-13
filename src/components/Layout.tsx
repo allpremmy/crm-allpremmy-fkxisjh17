@@ -13,6 +13,7 @@ import {
   Receipt,
   RotateCcw,
   ShieldCheck,
+  Store,
   Target,
   TrendingUp,
   Undo2,
@@ -42,6 +43,7 @@ const NAV: NavItem[] = [
   { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
   { to: '/catalogo', label: 'Catálogo', icon: Package },
   { to: '/metas', label: 'Metas', icon: Target },
+  { to: '/revendedores', label: 'Revendedores', icon: Store, adminOnly: true },
   { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
   { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
 ]

@@ -18,6 +18,7 @@ import Catalogo from './pages/Catalogo'
 import Metas from './pages/Metas'
 import Recuperacao from './pages/Recuperacao'
 import Relatorios from './pages/Relatorios'
+import Revendedores from './pages/Revendedores'
 import Equipe from './pages/Equipe'
 import ResetPassword from './pages/ResetPassword'
 import VerifyEmail from './pages/VerifyEmail'
@@ -92,6 +93,7 @@ const App = () => (
             <Route path="/recuperacao" element={<Recuperacao />} />
             <Route path="/catalogo" element={<Catalogo />} />
             <Route path="/metas" element={<Metas />} />
+            <Route path="/revendedores" element={<Revendedores />} />
             <Route path="/equipe" element={<Equipe />} />
             <Route path="/integracoes" element={<Integracoes />} />
             <Route path="/minha-conta" element={<MinhaConta />} />
