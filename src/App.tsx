@@ -27,6 +27,7 @@ import MinhaConta from './pages/MinhaConta'
 import Conversas from './pages/Conversas'
 import Integracoes from './pages/Integracoes'
 import Pagamentos from './pages/Pagamentos'
+import FinanceiroTiny from './pages/FinanceiroTiny'
 import FinanceiroConfig from './pages/FinanceiroConfig'
 import FinanceiroRecebiveis from './pages/FinanceiroRecebiveis'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -98,6 +99,7 @@ const App = () => (
             <Route path="/equipe" element={<Equipe />} />
             <Route path="/integracoes" element={<Integracoes />} />
             <Route path="/pagamentos" element={<Pagamentos />} />
+            <Route path="/financeiro/tiny" element={<FinanceiroTiny />} />
             <Route path="/minha-conta" element={<MinhaConta />} />
           </Route>
           <Route path="*" element={<NotFound />} />

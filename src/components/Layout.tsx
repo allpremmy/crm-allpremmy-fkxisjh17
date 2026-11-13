@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Plug,
   CreditCard as CreditoIcon,
+  Database as DbIcon,
   Package,
   Receipt,
   RotateCcw,
@@ -47,6 +48,7 @@ const NAV: NavItem[] = [
   { to: '/revendedores', label: 'Revendedores', icon: Store, adminOnly: true },
   { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
   { to: '/pagamentos', label: 'Pagamentos', icon: CreditoIcon, adminOnly: true },
+  { to: '/financeiro/tiny', label: 'Financeiro Tiny', icon: Database as DbIcon, adminOnly: true },
   { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
 ]
 
