@@ -152,8 +152,80 @@ routerAdd(
       }
     }
 
-    const receber = resumir(ler('/contas-receber?limit=100'))
-    const pagar = resumir(ler('/contas-pagar?limit=100'))
+    // Le UMA pagina para descobrir o total real e o formato, depois pagina
+    // para somar direito. Teto de paginas para nao estourar o limite do Tiny
+    // (30 leituras/minuto por conta, somando todos os apps).
+    const TETO_PAGINAS = 20
+
+    const agregar = function (base) {
+      const primeira = ler(base + '?limit=100&page=1')
+      const resumo = resumir(primeira)
+
+      // total declarado pelo Tiny (pode ser maior que o que veio)
+      let totalDeclarado = null
+      if (primeira.d && primeira.d.paginacao) {
+        totalDeclarado = primeira.d.paginacao.total
+      }
+      // quantas paginas existem
+      let paginas = 1
+      if (primeira.d && primeira.d.paginacao) {
+        paginas = primeira.d.paginacao.totalPages || primeira.d.paginacao.numeroPaginas || 1
+      }
+
+      const alvo = Math.min(paginas, TETO_PAGINAS)
+      let somaValor = resumo.soma_valor || 0
+      let somaSaldo = resumo.soma_saldo || 0
+      let vencQtd = resumo.vencidos_qtd || 0
+      let vencValor = resumo.vencidos_valor || 0
+      let lidos = resumo.qtd || 0
+      const sit = {}
+      const hoje = new Date().toISOString().slice(0, 10)
+
+      // comeca pelas situacoes da primeira pagina
+      if (resumo.por_situacao) {
+        for (const k in resumo.por_situacao) sit[k] = resumo.por_situacao[k]
+      }
+
+      for (let p = 2; p <= alvo; p++) {
+        const r = ler(base + '?limit=100&page=' + p)
+        if (r.status !== 200) break
+        const d = r.d
+        if (!d || !Array.isArray(d.itens)) break
+        for (let i = 0; i < d.itens.length; i++) {
+          const it = d.itens[i]
+          lidos++
+          const s = String(it.situacao || it.status || 'sem')
+          sit[s] = (sit[s] || 0) + 1
+          const v1 = Number(it.valor)
+          const v2 = Number(it.saldo)
+          if (!isNaN(v1)) somaValor += v1
+          if (!isNaN(v2)) somaSaldo += v2
+          const dv = String(it.dataVencimento || it.vencimento || '').slice(0, 10)
+          const emAberto = s !== 'recebido' && s !== 'pago' && s !== 'cancelado'
+          if (dv && dv < hoje && emAberto) {
+            vencQtd++
+            const s2 = isNaN(v2) ? v1 : v2
+            if (!isNaN(s2)) vencValor += s2
+          }
+        }
+        if (d.itens.length < 100) break
+      }
+
+      resumo.total_no_tiny = totalDeclarado
+      resumo.paginas_no_tiny = paginas
+      resumo.paginas_lidas = alvo
+      resumo.lidos = lidos
+      resumo.truncado = paginas > TETO_PAGINAS
+      resumo.soma_valor = Math.round(somaValor * 100) / 100
+      resumo.soma_saldo = Math.round(somaSaldo * 100) / 100
+      resumo.vencidos_qtd = vencQtd
+      resumo.vencidos_valor = Math.round(vencValor * 100) / 100
+      resumo.por_situacao = sit
+      return resumo
+    }
+
+    const receber = agregar('/contas-receber')
+    const pagar = agregar('/contas-pagar')
 
     try {
       $app
@@ -174,8 +246,16 @@ routerAdd(
           String(pagar.formato || ''),
           'recv_saldo',
           String(receber.soma_saldo || 0),
+          'recv_total_tiny',
+          String(receber.total_no_tiny || 0),
+          'recv_lidos',
+          String(receber.lidos || 0),
           'pagar_saldo',
           String(pagar.soma_saldo || 0),
+          'pagar_total_tiny',
+          String(pagar.total_no_tiny || 0),
+          'pagar_lidos',
+          String(pagar.lidos || 0),
         )
     } catch (_) {}
 

@@ -19,6 +19,11 @@ type Resumo = {
   vencidos_qtd?: number
   vencidos_valor?: number
   por_situacao?: Record<string, number>
+  total_no_tiny?: number | null
+  paginas_no_tiny?: number
+  paginas_lidas?: number
+  lidos?: number
+  truncado?: boolean
 }
 
 type Probe = {
@@ -41,10 +46,24 @@ function Bloco({ titulo, r }: { titulo: string; r?: Resumo }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{titulo}</h2>
         <Pill
-          label={falhou ? `Erro HTTP ${r.http}` : `${r.qtd} títulos`}
+          label={
+            falhou
+              ? `Erro HTTP ${r.http}`
+              : r.total_no_tiny
+                ? `${r.lidos} de ${r.total_no_tiny} títulos`
+                : `${r.qtd} títulos`
+          }
           className={falhou ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}
         />
       </div>
+
+      {r.truncado ? (
+        <p className="mt-2 rounded bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Existem mais títulos no Tiny do que caberia ler agora. Os totais abaixo somam {r.lidos}{' '}
+          títulos ({r.paginas_lidas} páginas) — para o total completo é preciso continuar a leitura
+          em outra rodada.
+        </p>
+      ) : null}
 
       {falhou ? (
         <p className="mt-3 rounded bg-rose-50 px-3 py-2 text-sm text-rose-700">{r.erro}</p>
