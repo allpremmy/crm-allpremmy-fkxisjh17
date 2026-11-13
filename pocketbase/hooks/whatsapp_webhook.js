@@ -21,6 +21,33 @@ routerAdd('POST', '/backend/v1/whatsapp/webhook', (e) => {
     }
   }
 
+  // Assinatura da Meta: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(corpo bruto, App Secret).
+  // Sem isso, quem descobrisse a URL criaria contatos falsos no CRM.
+  // Só é exigida quando WHATSAPP_APP_SECRET está configurado (a Meta não assina
+  // quando o app está em modo de teste com o número de teste).
+  const appSecret = $secrets.get('WHATSAPP_APP_SECRET') || ''
+  const rawBody = e.request.body || ''
+  if (appSecret) {
+    const header =
+      e.request.header.get('X-Hub-Signature-256') ||
+      e.request.header.get('x-hub-signature-256') ||
+      ''
+    let ok = false
+    const prefix = 'sha256='
+    if (header.length === prefix.length + 64 && header.slice(0, prefix.length) === prefix) {
+      const mac = $security.hs256(rawBody, appSecret)
+      let diff = 0
+      for (let i = 0; i < mac.length; i++) {
+        diff = diff | (mac.charCodeAt(i) ^ header.charCodeAt(prefix.length + i))
+      }
+      ok = diff === 0
+    }
+    if (!ok) {
+      $app.logger().warn('whatsapp webhook blocked', 'reason', 'bad signature')
+      return e.json(403, { ok: false })
+    }
+  }
+
   const body = e.requestInfo().body || {}
 
   const entries = body.entry || []

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-12T16:30:23.309Z",
+  "generatedAt": "2026-11-13T12:37:51.165Z",
   "collections": [
     {
       "name": "users",
@@ -29,21 +29,29 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "role",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["admin", "vendedor"]
+          "selectValues": [
+            "admin",
+            "vendedor"
+          ]
         }
       ],
       "indexes": [
@@ -97,14 +105,25 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["pessoa_fisica", "loja_revenda"]
+          "selectValues": [
+            "pessoa_fisica",
+            "loja_revenda"
+          ]
         },
         {
           "name": "source",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["loja", "whatsapp", "instagram", "site", "atacado", "indicacao", "outro"]
+          "selectValues": [
+            "loja",
+            "whatsapp",
+            "instagram",
+            "site",
+            "atacado",
+            "indicacao",
+            "outro"
+          ]
         },
         {
           "name": "city",
@@ -136,21 +155,30 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "segment",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["vestuario", "perfumaria", "ambos"]
+          "selectValues": [
+            "vestuario",
+            "perfumaria",
+            "ambos"
+          ]
         },
         {
           "name": "last_purchase_at",
@@ -205,6 +233,17 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "cliente",
+            "fornecedor",
+            "ambos"
+          ]
         }
       ],
       "indexes": [
@@ -259,7 +298,14 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["PP", "P", "M", "G", "GG", "XGG"]
+          "selectValues": [
+            "PP",
+            "P",
+            "M",
+            "G",
+            "GG",
+            "XGG"
+          ]
         },
         {
           "name": "colors",
@@ -296,21 +342,29 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "segment",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["vestuario", "perfumaria"]
+          "selectValues": [
+            "vestuario",
+            "perfumaria"
+          ]
         },
         {
           "name": "reorder_days",
@@ -353,11 +407,20 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["v2", "v3"]
+          "selectValues": [
+            "v2",
+            "v3"
+          ]
         },
         {
           "name": "tiny_available",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custo_atualizado_em",
+          "type": "date",
           "required": false,
           "system": false
         }
@@ -418,7 +481,15 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["loja", "whatsapp", "instagram", "site", "atacado", "indicacao", "outro"]
+          "selectValues": [
+            "loja",
+            "whatsapp",
+            "instagram",
+            "site",
+            "atacado",
+            "indicacao",
+            "outro"
+          ]
         },
         {
           "name": "expected_close",
@@ -450,21 +521,30 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "segment",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["vestuario", "perfumaria", "ambos"]
+          "selectValues": [
+            "vestuario",
+            "perfumaria",
+            "ambos"
+          ]
         },
         {
           "name": "score",
@@ -525,6 +605,12 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "closed_at",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -556,7 +642,14 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["ligacao", "whatsapp", "email", "visita", "reuniao", "tarefa"]
+          "selectValues": [
+            "ligacao",
+            "whatsapp",
+            "email",
+            "visita",
+            "reuniao",
+            "tarefa"
+          ]
         },
         {
           "name": "contact",
@@ -602,14 +695,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
       "indexes": [
@@ -653,14 +751,29 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["rascunho", "confirmado", "producao", "enviado", "entregue", "cancelado"]
+          "selectValues": [
+            "rascunho",
+            "confirmado",
+            "producao",
+            "enviado",
+            "entregue",
+            "cancelado"
+          ]
         },
         {
           "name": "channel",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["loja", "whatsapp", "instagram", "site", "atacado", "indicacao", "outro"]
+          "selectValues": [
+            "loja",
+            "whatsapp",
+            "instagram",
+            "site",
+            "atacado",
+            "indicacao",
+            "outro"
+          ]
         },
         {
           "name": "total",
@@ -704,14 +817,72 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        },
+        {
+          "name": "forma_pagamento_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "payment_methods"
+        },
+        {
+          "name": "parcelas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_taxa",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "imposto_pct_aplicado",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status_financeiro",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "pendente",
+            "gerado",
+            "cancelado"
+          ]
+        },
+        {
+          "name": "cmv_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "segmento",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "varejo",
+            "atacado",
+            "outro"
+          ]
         }
       ],
       "indexes": [
@@ -756,7 +927,15 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["PP", "P", "M", "G", "GG", "XGG", "unico"]
+          "selectValues": [
+            "PP",
+            "P",
+            "M",
+            "G",
+            "GG",
+            "XGG",
+            "unico"
+          ]
         },
         {
           "name": "color",
@@ -781,14 +960,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "owner",
@@ -796,9 +980,33 @@
           "required": false,
           "system": false,
           "collectionRef": "users"
+        },
+        {
+          "name": "custo_unitario_venda",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custo_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custo_origem",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "products_cost",
+            "manual"
+          ]
         }
       ],
-      "indexes": ["CREATE INDEX idx_order_items_order ON order_items (order)"]
+      "indexes": [
+        "CREATE INDEX idx_order_items_order ON order_items (order)"
+      ]
     },
     {
       "name": "after_sales",
@@ -830,14 +1038,24 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["troca", "devolucao", "defeito", "ajuste"]
+          "selectValues": [
+            "troca",
+            "devolucao",
+            "defeito",
+            "ajuste"
+          ]
         },
         {
           "name": "status",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["aberto", "em_analise", "resolvido", "recusado"]
+          "selectValues": [
+            "aberto",
+            "em_analise",
+            "resolvido",
+            "recusado"
+          ]
         },
         {
           "name": "reason",
@@ -875,17 +1093,42 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        },
+        {
+          "name": "valor_estorno",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custo_estorno",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "afeta_recebivel",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": ["CREATE INDEX idx_after_sales_status ON after_sales (status)"]
+      "indexes": [
+        "CREATE INDEX idx_after_sales_status ON after_sales (status)"
+      ]
     },
     {
       "name": "goals",
@@ -934,17 +1177,53 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        },
+        {
+          "name": "tipo_meta",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "receita",
+            "margem_contrib",
+            "resultado",
+            "caixa"
+          ]
+        },
+        {
+          "name": "linha_dre",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "segmento",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "varejo",
+            "atacado",
+            "total"
+          ]
         }
       ],
-      "indexes": ["CREATE INDEX idx_goals_period ON goals (period)"]
+      "indexes": [
+        "CREATE INDEX idx_goals_period ON goals (period)"
+      ]
     },
     {
       "name": "wa_messages",
@@ -982,7 +1261,10 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["recebida", "enviada"]
+          "selectValues": [
+            "recebida",
+            "enviada"
+          ]
         },
         {
           "name": "body",
@@ -1017,7 +1299,13 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["recebida", "enviada", "entregue", "lida", "erro"]
+          "selectValues": [
+            "recebida",
+            "enviada",
+            "entregue",
+            "lida",
+            "erro"
+          ]
         },
         {
           "name": "media_id",
@@ -1043,14 +1331,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
       "indexes": [
@@ -1118,21 +1411,1065 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["v2", "v3"]
+          "selectValues": [
+            "v2",
+            "v3"
+          ]
         },
         {
           "name": "created",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "fin_settings",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "regime_tributario",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "simples_nacional",
+            "mei",
+            "lucro_presumido",
+            "lucro_real"
+          ]
+        },
+        {
+          "name": "imposto_pct",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "imposto_dia_vencimento",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "comissao_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comissao_base",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "receita_bruta",
+            "receita_liquida_vendas"
+          ]
+        },
+        {
+          "name": "caixa_minimo",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "metodo_custo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "ultimo_custo",
+            "custo_medio"
+          ]
+        },
+        {
+          "name": "dia_fechamento",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "versao",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vigente_desde",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "atualizado_por",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "atualizado_em",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "payment_methods",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "dinheiro",
+            "pix",
+            "debito",
+            "credito",
+            "boleto",
+            "crediario"
+          ]
+        },
+        {
+          "name": "adquirente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "taxa_pct",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "taxa_por_parcelas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prazo_dias",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "prazo_tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "dias_corridos",
+            "mesmo_dia_mes"
+          ]
+        },
+        {
+          "name": "intervalo_dias",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "liquidacao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "unica",
+            "parcela_a_parcela"
+          ]
+        },
+        {
+          "name": "parcelas_max",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "antecipa_recebivel",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "taxa_antecipacao_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vigencia_inicio",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vigencia_fim",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_payment_methods_ativo ON payment_methods (ativo)",
+        "CREATE INDEX idx_payment_methods_vigencia ON payment_methods (vigencia_inicio)"
+      ]
+    },
+    {
+      "name": "expense_categories",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "grupo_dre",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "receita",
+            "deducao",
+            "custo_variavel",
+            "despesa_fixa",
+            "despesa_financeira",
+            "investimento",
+            "distribuicao"
+          ]
+        },
+        {
+          "name": "ordem_dre",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "cash_accounts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "caixa_loja",
+            "banco",
+            "adquirente",
+            "cofre"
+          ]
+        },
+        {
+          "name": "saldo_inicial",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "data_saldo_inicial",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "receivables",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "order_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "orders"
+        },
+        {
+          "name": "contact_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "contacts"
+        },
+        {
+          "name": "cliente_nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "segmento",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "varejo",
+            "atacado",
+            "outro"
+          ]
+        },
+        {
+          "name": "parcela",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "total_parcelas",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "taxa_valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vencimento",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "previsto",
+            "recebido",
+            "parcial",
+            "atrasado",
+            "cancelado"
+          ]
+        },
+        {
+          "name": "data_recebimento",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_recebido",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conta_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "cash_accounts"
+        },
+        {
+          "name": "origem",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "pedido",
+            "legado",
+            "manual"
+          ]
+        },
+        {
+          "name": "justificativa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "baixa_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "baixa_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "recurring_rules",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "categoria_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "expense_categories"
+        },
+        {
+          "name": "fornecedor_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dia_vencimento",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "frequencia",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "mensal",
+            "semanal",
+            "anual"
+          ]
+        },
+        {
+          "name": "inicio",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "fim",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gerar_automatico",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "payables",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "fornecedor_nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "contact_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "contacts"
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "categoria_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "expense_categories"
+        },
+        {
+          "name": "centro_custo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "loja",
+            "atacado",
+            "varejo",
+            "administrativo",
+            "marketing",
+            "nao_atribuido"
+          ]
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "competencia",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vencimento",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "aberto",
+            "pago",
+            "atrasado",
+            "cancelado"
+          ]
+        },
+        {
+          "name": "data_pagamento",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_pago",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recorrente_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "recurring_rules"
+        },
+        {
+          "name": "conta_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "cash_accounts"
+        },
+        {
+          "name": "aprovado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anexo_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "cash_movements",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "conta_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "cash_accounts"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "entrada",
+            "saida",
+            "transferencia"
+          ]
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "origem",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "receivable",
+            "payable",
+            "manual",
+            "transferencia",
+            "estorno"
+          ]
+        },
+        {
+          "name": "origem_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conciliado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "dre_snapshots",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "competencia",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "rascunho",
+            "fechado"
+          ]
+        },
+        {
+          "name": "linhas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "receita_bruta",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "receita_liquida",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "margem_contrib",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "margem_contrib_pct",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "resultado",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "margem_liquida_pct",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ponto_equilibrio",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "pendencia_custo",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pendencia_pagamento",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alertas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fechado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fechado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ajustes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
       "indexes": []
