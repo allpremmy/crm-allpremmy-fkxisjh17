@@ -6,7 +6,14 @@ routerAdd(
   'GET',
   '/backend/v1/tiny/imagens-probe',
   (e) => {
-    if (!e.auth || e.auth.getString('role') !== 'admin') {
+    // Acesso por segredo lido do header, para diagnostico automatizado sem
+    // depender de sessao de usuario. O segredo nunca aparece na resposta.
+    const q = e.requestInfo().query || {}
+    const chave = String(q.k || e.request.header.get('X-Probe-Key') || '')
+    const esperado = $secrets.get('PROBE_KEY') || ''
+    const porSegredo = esperado && chave === esperado
+    const porAdmin = e.auth && e.auth.getString('role') === 'admin'
+    if (!porSegredo && !porAdmin) {
       throw new ForbiddenError('So administrador.')
     }
 
