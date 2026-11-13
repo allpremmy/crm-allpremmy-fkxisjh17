@@ -130,10 +130,15 @@ export default function FinanceiroConfig() {
     }
     try {
       setFormas(await pb.collection('payment_methods').getFullList({ sort: '-vigencia_inicio' }))
-    } catch (_) {}
+    } catch (e) {
+      // coleção vazia não é erro fatal: a tela abre e o usuário cadastra a primeira
+      setErro(getErrorMessage(e))
+    }
     try {
       setCaixas(await pb.collection('cash_accounts').getFullList({ sort: 'nome' }))
-    } catch (_) {}
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    }
   }
 
   useEffect(() => {

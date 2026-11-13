@@ -74,13 +74,17 @@ export default function Recebiveis() {
     }
     try {
       setContas(await pb.collection('cash_accounts').getFullList({ sort: 'nome' }))
-    } catch (_) {}
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    }
     try {
       // pedidos que ainda não geraram recebível
       const orders = await pb.collection('orders').getFullList({ sort: '-placed_at' })
       const pagos = orders.filter((o: any) => (o.status_financeiro || 'pendente') === 'pendente')
       setPendentes(pagos)
-    } catch (_) {}
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    }
     setCarregando(false)
   }
 
@@ -179,7 +183,10 @@ export default function Recebiveis() {
           const c: any = await pb.collection('contacts').getOne(order.contact)
           clienteNome = c.name || ''
         }
-      } catch (_) {}
+      } catch (e) {
+        // contato apagado: o título continua válido, só sem nome bonito
+        setErro(getErrorMessage(e))
+      }
       if (!clienteNome) clienteNome = 'Cliente'
 
       for (const p of res.parcelas) {
