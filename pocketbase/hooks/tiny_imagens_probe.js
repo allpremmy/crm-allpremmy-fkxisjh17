@@ -138,7 +138,8 @@ routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
   let comFoto = null
   let semFoto = null
   try {
-    const todos = $app.findRecordsByFilter('products', 'tiny_id != ""', '-stock', 4000, 0)
+    // filtro vazio: QUALQUER filtro com literal de string falha neste backend
+    const todos = $app.findRecordsByFilter('products', '', '-stock', 4000, 0)
     for (let i = 0; i < todos.length; i++) {
       const v = todos[i].get('image_url')
       const vazio = v === '' || v === null || v === undefined

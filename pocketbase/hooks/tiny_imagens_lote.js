@@ -71,29 +71,20 @@ cronAdd('tiny_imagens_lote', '*/10 * * * *', () => {
   // Os campos sao carregados com get() em vez de string vazia: no PocketBase
   // um campo texto nao preenchido pode vir como "" ou como null, e o filtro
   // precisa pegar os dois casos.
+  // ATENCAO: neste backend, QUALQUER filtro com literal de string falha
+  // ("could not convert ... to dbx.Expression"). Por isso a selecao e feita
+  // em memoria, a partir de uma varredura sem filtro. Foi isso que travou a
+  // carga de fotos em 217 antes.
   let pendentes = []
   try {
-    pendentes = $app.findRecordsByFilter(
-      'products',
-      'tiny_id != "" && (image_url = "" || image_url = null)',
-      '-stock',
-      3000,
-      0,
-    )
+    const todos = $app.findRecordsByFilter('products', '', '-stock', 4000, 0)
+    for (let i = 0; i < todos.length; i++) {
+      const v = todos[i].get('image_url')
+      const vazio = v === '' || v === null || v === undefined
+      if (vazio && todos[i].getString('tiny_id')) pendentes.push(todos[i])
+    }
   } catch (_) {
     pendentes = []
-  }
-  if (!pendentes.length) {
-    // fallback: varre sem filtro e separa em memoria (o filtro acima pode
-    // nao casar com null dependendo do driver)
-    try {
-      const todos = $app.findRecordsByFilter('products', 'tiny_id != ""', '-stock', 4000, 0)
-      for (let i = 0; i < todos.length; i++) {
-        const v = todos[i].get('image_url')
-        const vazio = v === '' || v === null || v === undefined
-        if (vazio) pendentes.push(todos[i])
-      }
-    } catch (_) {}
   }
   if (!pendentes.length) return
 
