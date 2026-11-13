@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T17:39:43.899Z",
+  "generatedAt": "2026-11-13T18:43:18.693Z",
   "collections": [
     {
       "name": "users",
@@ -1588,8 +1588,8 @@
       "name": "fin_settings",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": null
@@ -1707,8 +1707,8 @@
       "name": "payment_methods",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -1849,8 +1849,8 @@
       "name": "expense_categories",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -1923,8 +1923,8 @@
       "name": "cash_accounts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -1992,8 +1992,8 @@
       "name": "receivables",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -2145,16 +2145,59 @@
             "onCreate",
             "onUpdate"
           ]
+        },
+        {
+          "name": "tiny_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem_dado",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "tiny",
+            "crm",
+            "manual"
+          ]
+        },
+        {
+          "name": "tiny_synced_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tiny_situacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "editado_no_crm",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tiny_erro",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": []
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_receivables_tiny ON receivables (tiny_id)"
+      ]
     },
     {
       "name": "recurring_rules",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -2252,8 +2295,8 @@
       "name": "payables",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -2391,16 +2434,59 @@
             "onCreate",
             "onUpdate"
           ]
+        },
+        {
+          "name": "tiny_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem_dado",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "tiny",
+            "crm",
+            "manual"
+          ]
+        },
+        {
+          "name": "tiny_synced_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tiny_situacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "editado_no_crm",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tiny_erro",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": []
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_payables_tiny ON payables (tiny_id)"
+      ]
     },
     {
       "name": "cash_movements",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -2493,8 +2579,8 @@
       "name": "dre_snapshots",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
@@ -2696,6 +2782,90 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "finance_links",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "order",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "orders"
+        },
+        {
+          "name": "receivable",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "receivables"
+        },
+        {
+          "name": "payable",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "payables"
+        },
+        {
+          "name": "tiny_conta_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "receber",
+            "pagar"
+          ]
+        },
+        {
+          "name": "numero_documento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comentario",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_finance_links_tiny ON finance_links (tiny_conta_id)"
+      ]
     }
   ]
 }
