@@ -141,11 +141,21 @@ routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
       timeout: 25,
     })
-    let corpo = res.body ? new TextDecoder('utf-8').decode(res.body) : ''
+    // res.body pode ser string ou ArrayBuffer — tratar os dois
+    let corpo = ''
+    try {
+      if (typeof res.body === 'string') corpo = res.body
+      else if (res.body) corpo = new TextDecoder('utf-8').decode(res.body)
+      else if (res.json) corpo = JSON.stringify(res.json)
+    } catch (_) {
+      corpo = '[nao foi possivel ler o corpo]'
+    }
     out.teste_anexo = {
       produto: alvo.getString('name'),
       tiny_id: tinyId,
-      http: res.statusCode,
+      http: res.status !== undefined ? res.status : res.statusCode,
+      tem_json: !!res.json,
+      chaves_json: res.json && typeof res.json === 'object' ? Object.keys(res.json) : [],
       tamanho_resposta: corpo.length,
       inicio_resposta: corpo.slice(0, 400),
     }
