@@ -157,8 +157,12 @@ routerAdd(
     // (30 leituras/minuto por conta, somando todos os apps).
     const TETO_PAGINAS = 20
 
+    // ATENCAO: a API v3 do Tiny pagina por OFFSET, nao por page.
+    // Conferido nos parametros do swagger: limit + offset.
+    // Usar `page` faz o Tiny ignorar e devolver sempre a primeira pagina —
+    // o que somaria o mesmo bloco varias vezes.
     const agregar = function (base) {
-      const primeira = ler(base + '?limit=100&page=1')
+      const primeira = ler(base + '?limit=100&offset=0')
       const resumo = resumir(primeira)
 
       // total declarado pelo Tiny (pode ser maior que o que veio)
@@ -166,11 +170,15 @@ routerAdd(
       if (primeira.d && primeira.d.paginacao) {
         totalDeclarado = primeira.d.paginacao.total
       }
-      // quantas paginas existem
+      // quantas paginas existem (ou calcula pelo total declarado)
       let paginas = 1
       if (primeira.d && primeira.d.paginacao) {
-        paginas = primeira.d.paginacao.totalPages || primeira.d.paginacao.numeroPaginas || 1
+        paginas =
+          primeira.d.paginacao.totalPages ||
+          primeira.d.paginacao.numeroPaginas ||
+          (totalDeclarado ? Math.ceil(totalDeclarado / 100) : 1)
       }
+      if (totalDeclarado && paginas < 2) paginas = Math.ceil(totalDeclarado / 100)
 
       const alvo = Math.min(paginas, TETO_PAGINAS)
       let somaValor = resumo.soma_valor || 0
@@ -187,7 +195,7 @@ routerAdd(
       }
 
       for (let p = 2; p <= alvo; p++) {
-        const r = ler(base + '?limit=100&page=' + p)
+        const r = ler(base + '?limit=100&offset=' + (p - 1) * 100)
         if (r.status !== 200) break
         const d = r.d
         if (!d || !Array.isArray(d.itens)) break

@@ -48,7 +48,8 @@ const NAV: NavItem[] = [
   { to: '/revendedores', label: 'Revendedores', icon: Store, adminOnly: true },
   { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
   { to: '/pagamentos', label: 'Pagamentos', icon: CreditoIcon, adminOnly: true },
-  { to: '/financeiro/tiny', label: 'Financeiro Tiny', icon: DbIcon, adminOnly: true },
+  { to: '/financeiro/tiny', label: 'Resumo Tiny', icon: DbIcon, adminOnly: true },
+  { to: '/financeiro/contas', label: 'Contas do Tiny', icon: Wallet2, adminOnly: true },
   { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
 ]
 
