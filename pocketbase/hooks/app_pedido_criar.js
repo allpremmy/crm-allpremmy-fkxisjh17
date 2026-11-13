@@ -214,7 +214,14 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   const whatsappUrl =
     'https://wa.me/' + storePhone + '?text=' + encodeURIComponent(msgLines.join('\n'))
 
-  const mpToken = $secrets.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
+  // token do Mercado Pago: a tela do CRM grava em payment_settings (o dono
+  // troca sem depender de painel tecnico); o segredo do sistema e o fallback.
+  let mpToken = $secrets.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
+  try {
+    const cfg = $app.findFirstRecordByFilter('payment_settings', 'id != ""', {})
+    const fromCrm = cfg.getString('mp_access_token')
+    if (fromCrm) mpToken = fromCrm
+  } catch (_) {}
   const pagamentoStatus =
     method === 'whatsapp' ? 'combinar_no_whatsapp' : mpToken ? 'a_iniciar' : 'pending_integration'
 

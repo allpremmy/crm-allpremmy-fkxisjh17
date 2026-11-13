@@ -9,6 +9,7 @@ import {
   Menu,
   MessageCircle,
   Plug,
+  CreditCard as CreditoIcon,
   Package,
   Receipt,
   RotateCcw,
@@ -45,6 +46,7 @@ const NAV: NavItem[] = [
   { to: '/metas', label: 'Metas', icon: Target },
   { to: '/revendedores', label: 'Revendedores', icon: Store, adminOnly: true },
   { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
+  { to: '/pagamentos', label: 'Pagamentos', icon: CreditoIcon, adminOnly: true },
   { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
 ]
 
