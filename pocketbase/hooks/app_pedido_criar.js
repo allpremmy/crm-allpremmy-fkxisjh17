@@ -150,7 +150,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('discount', 0)
   order.set('placed_at', new DateTime().string())
   order.set('parcelas', installments)
-  order.set('status_financeiro', method === 'whatsapp' ? 'a_combinar' : 'pendente')
+  // status_financeiro aceita apenas: pendente | gerado | cancelado.
+  // O "a combinar" fica no campo forma_pagamento + canal_fechamento.
+  order.set('status_financeiro', 'pendente')
   order.set('forma_pagamento', method)
   order.set('canal_fechamento', method === 'whatsapp' ? 'whatsapp' : 'app')
   order.set(
