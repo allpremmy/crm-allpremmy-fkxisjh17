@@ -79,7 +79,7 @@ routerAdd('POST', '/backend/v1/tiny/sync-cron', (e) => {
         data = null
       }
     }
-    return { status: res.status, data: data }
+    return { status: res.statusCode, data: data }
   }
 
   const seen = {}
