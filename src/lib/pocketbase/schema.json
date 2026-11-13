@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T12:37:51.165Z",
+  "generatedAt": "2026-11-13T13:46:15.949Z",
   "collections": [
     {
       "name": "users",
@@ -1769,7 +1769,9 @@
           ]
         }
       ],
-      "indexes": []
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_expense_categories_codigo ON expense_categories (codigo)"
+      ]
     },
     {
       "name": "cash_accounts",
