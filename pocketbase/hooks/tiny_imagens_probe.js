@@ -133,13 +133,19 @@ routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
     }
   }
 
+  // O filtro por string vazia nao funciona neste backend (image_url pode ser
+  // null). Entao a amostra tambem e escolhida em memoria.
   let comFoto = null
   let semFoto = null
   try {
-    comFoto = $app.findFirstRecordByFilter('products', 'image_url != ""', '-stock')
-  } catch (_) {}
-  try {
-    semFoto = $app.findFirstRecordByFilter('products', 'tiny_id != "" && image_url = ""', '-stock')
+    const todos = $app.findRecordsByFilter('products', 'tiny_id != ""', '-stock', 4000, 0)
+    for (let i = 0; i < todos.length; i++) {
+      const v = todos[i].get('image_url')
+      const vazio = v === '' || v === null || v === undefined
+      if (vazio && !semFoto && (todos[i].getFloat('stock') || 0) > 0) semFoto = todos[i]
+      if (!vazio && !comFoto) comFoto = todos[i]
+      if (semFoto && comFoto) break
+    }
   } catch (_) {}
 
   out.teste.com_foto = testar(comFoto, 'produto que JA tem foto')
