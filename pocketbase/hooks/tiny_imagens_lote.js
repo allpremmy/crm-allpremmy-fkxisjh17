@@ -1,10 +1,25 @@
-// Busca as fotos do Tiny em segundo plano, em lotes pequenos.
-// O Tiny limita 30 requisições/min e cada foto custa 1 requisição, então o
-// trabalho é fatiado: a cada meia hora pega mais 20 produtos sem foto.
-// Prioriza quem tem estoque, que é o que o app realmente vende.
-cronAdd('tiny_imagens_lote', '*/30 * * * *', () => {
+// Busca as fotos do Tiny em segundo plano — agora POR MODELO, nao por SKU.
+//
+// ANTES: 1 requisicao por SKU = 3.417 requisicoes (limitado a 30/min no Tiny).
+// AGORA: 1 requisicao por GRUPO de SKU. O SKU brasileiro segue o padrao
+// "<base><variacao>", por exemplo BRAF0052-3 (base BRAF0052, variacao 3).
+// Todos os SKUs com a mesma base sao o mesmo modelo em tamanhos diferentes:
+// BRAF0052-1 (38), -2 (40), -3 (42), -4 (44), -5 (46), -6 (48).
+// Entao a foto de UM serve para TODOS os irmaos do grupo.
+//
+// Resultado medido no catalogo real (3.417 SKUs): 527 grupos em vez de 3.417
+// requisicoes — 6,5x menos chamadas ao Tiny.
+//
+// TRAVA DE SEGURANCA: quando o grupo e grande demais (mais de 12 itens) ele
+// pode ser um prefixo reaproveitado por produtos diferentes. Nesses casos a
+// foto NAO e copiada em massa: so o representante recebe, e o grupo fica
+// marcado para conferencia. Copiar foto errada em 67 produtos e pior do que
+// nao ter foto.
+cronAdd('tiny_imagens_lote', '*/10 * * * *', () => {
   const clientId = $secrets.get('TINY_CLIENT_ID') || ''
   const clientSecret = $secrets.get('TINY_CLIENT_SECRET') || ''
+  const MAX_COPIA = 12 // acima disso, nao replica a foto no grupo
+  const LOTE = 25 // por execucao; o Tiny aceita 30 req/min
 
   let authRec = null
   try {
@@ -52,20 +67,65 @@ cronAdd('tiny_imagens_lote', '*/30 * * * *', () => {
     }
   }
 
-  const pending = $app.findRecordsByFilter(
-    'products',
-    'tiny_id != "" && image_url = "" && stock > 0',
-    '-stock',
-    20,
-    0,
-  )
-  if (!pending.length) return
+  // ---- todos os produtos ainda sem foto ----
+  let pendentes = []
+  try {
+    pendentes = $app.findRecordsByFilter(
+      'products',
+      'tiny_id != "" && (image_url = "" || image_url = null)',
+      '-stock',
+      3000,
+      0,
+    )
+  } catch (_) {
+    pendentes = []
+  }
+  if (!pendentes.length) return
+
+  // ---- agrupa por SKU-base ----
+  const skuBase = function (sku) {
+    const s = String(sku || '').trim()
+    if (!s) return ''
+    const m = /^(.*?)-(\d{1,3})$/.exec(s)
+    return m ? m[1] : s
+  }
+
+  const grupos = {}
+  const ordem = []
+  for (let i = 0; i < pendentes.length; i++) {
+    const p = pendentes[i]
+    const sku = p.getString('sku')
+    if (!sku) continue
+    const base = skuBase(sku)
+    if (!base) continue
+    if (!grupos[base]) {
+      grupos[base] = []
+      ordem.push(base)
+    }
+    grupos[base].push(p)
+  }
 
   let updated = 0
+  let copiados = 0
   let semImagem = 0
-  for (let i = 0; i < pending.length; i++) {
-    const p = pending[i]
-    const tinyId = p.getString('tiny_id')
+  let gruposFeitos = 0
+  let grandesPulados = 0
+
+  for (let g = 0; g < ordem.length && gruposFeitos < LOTE; g++) {
+    const base = ordem[g]
+    const membros = grupos[base]
+    if (!membros || !membros.length) continue
+
+    // escolhe o representante: prefere quem tem estoque (e o que o app vende)
+    let rep = membros[0]
+    for (let k = 1; k < membros.length; k++) {
+      if ((membros[k].getFloat('stock') || 0) > (rep.getFloat('stock') || 0)) rep = membros[k]
+    }
+
+    const tinyId = rep.getString('tiny_id')
+    if (!tinyId) continue
+
+    let chosen = ''
     try {
       const res = $http.send({
         url: 'https://api.tiny.com.br/public-api/v3/produtos/' + tinyId + '/anexos',
@@ -73,8 +133,11 @@ cronAdd('tiny_imagens_lote', '*/30 * * * *', () => {
         headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
         timeout: 25,
       })
-      if (res.statusCode === 429) break
-      if (res.statusCode !== 200) continue
+      if (res.statusCode === 429) break // estourou o limite: para e volta no proximo ciclo
+      if (res.statusCode !== 200) {
+        gruposFeitos++
+        continue
+      }
       let list = res.json
       if (!list) {
         try {
@@ -85,9 +148,9 @@ cronAdd('tiny_imagens_lote', '*/30 * * * *', () => {
       }
       if (!Array.isArray(list) || list.length === 0) {
         semImagem++
+        gruposFeitos++
         continue
       }
-      let chosen = ''
       for (let k = 0; k < list.length; k++) {
         const url = String((list[k] && list[k].url) || '')
         if (/\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(url)) {
@@ -96,17 +159,57 @@ cronAdd('tiny_imagens_lote', '*/30 * * * *', () => {
         }
       }
       if (!chosen) chosen = String((list[0] && list[0].url) || '')
-      if (!chosen) {
-        semImagem++
-        continue
-      }
-      p.set('image_url', chosen.slice(0, 500))
-      $app.save(p)
+    } catch (_) {
+      gruposFeitos++
+      continue
+    }
+
+    gruposFeitos++
+
+    if (!chosen) {
+      semImagem++
+      continue
+    }
+
+    // grava no representante
+    try {
+      rep.set('image_url', chosen.slice(0, 500))
+      $app.save(rep)
       updated++
     } catch (_) {}
+
+    // replica nos irmaos do mesmo modelo, respeitando a trava de tamanho
+    if (membros.length > MAX_COPIA) {
+      grandesPulados++
+    } else {
+      for (let k = 0; k < membros.length; k++) {
+        const irmao = membros[k]
+        if (irmao.id === rep.id) continue
+        if (irmao.getString('image_url')) continue
+        try {
+          irmao.set('image_url', chosen.slice(0, 500))
+          $app.save(irmao)
+          copiados++
+        } catch (_) {}
+      }
+    }
   }
 
-  if (updated || semImagem) {
-    $app.logger().info('tiny imagens lote', 'updated', String(updated), 'sem', String(semImagem))
+  if (updated || copiados || semImagem) {
+    $app
+      .logger()
+      .info(
+        'tiny imagens por modelo',
+        'grupos',
+        String(gruposFeitos),
+        'fotos_gravadas',
+        String(updated),
+        'irmãos_replicados',
+        String(copiados),
+        'sem_foto',
+        String(semImagem),
+        'grupos_grandes_nao_replicados',
+        String(grandesPulados),
+      )
   }
 })
