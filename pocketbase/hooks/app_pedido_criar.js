@@ -32,7 +32,13 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   if (!Array.isArray(items) || items.length === 0) throw new BadRequestError('O pedido esta vazio.')
   if (items.length > 50) throw new BadRequestError('Pedido acima do limite de 50 itens.')
 
+  // metodos aceitos: pix | credito | whatsapp
+  // 'whatsapp' = o cliente fecha o pedido aqui e conclui o atendimento
+  // conversando no WhatsApp da loja com o numero do pedido em maos.
   const method = String(payment.method || 'pix')
+  if (['pix', 'credito', 'whatsapp', 'boleto'].indexOf(method) < 0) {
+    throw new BadRequestError('Forma de pagamento invalida.')
+  }
   let installments = parseInt(payment.installments, 10) || 1
   if (method !== 'credito') installments = 1
   if (installments > 3) throw new BadRequestError('Parcelamento em ate 3x sem juros.')
@@ -144,7 +150,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('discount', 0)
   order.set('placed_at', new DateTime().string())
   order.set('parcelas', installments)
-  order.set('status_financeiro', 'pendente')
+  order.set('status_financeiro', method === 'whatsapp' ? 'a_combinar' : 'pendente')
+  order.set('forma_pagamento', method)
+  order.set('canal_fechamento', method === 'whatsapp' ? 'whatsapp' : 'app')
   order.set(
     'notes',
     (
@@ -152,7 +160,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       tier +
       ' - Pagamento: ' +
       method +
-      (installments > 1 ? ' em ' + installments + 'x' : '')
+      (installments > 1 ? ' em ' + installments + 'x' : '') +
+      (method === 'whatsapp' ? ' (cliente vai concluir no atendimento)' : '')
     ).slice(0, 4000),
   )
   if (userRec) order.set('owner', userRec.id)
@@ -177,18 +186,50 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     $app.save(oi)
   }
 
+  // ---- link do WhatsApp com o numero do pedido ja na mensagem ----
+  // O numero da loja pode ser trocado sem mexer no codigo: basta salvar
+  // o segredo APP_WHATSAPP_NUMERO (so digitos, com 55).
+  const storePhone = ($secrets.get('APP_WHATSAPP_NUMERO') || '5585996122705').replace(/\D/g, '')
+  const totalFmt = (totalCents / 100).toFixed(2).replace('.', ',')
+  const firstItem = prodRefs.length > 0 ? prodRefs[0].getString('name') : ''
+  const resumo = pieces === 1 ? '1 peca' : pieces + ' pecas'
+  const msgLines = [
+    'Ola! Quero finalizar meu pedido no app AllPremmy.',
+    '',
+    'Pedido: ' + code,
+    'Itens: ' +
+      resumo +
+      (firstItem && prodRefs.length > 1
+        ? ' (ex.: ' + firstItem + ' + outros)'
+        : firstItem
+          ? ' (' + firstItem + ')'
+          : ''),
+    'Total: R$ ' + totalFmt,
+    'Preferencia de pagamento: ' + (method === 'whatsapp' ? 'a combinar' : method),
+    '',
+    'Meu nome: ' + name,
+  ]
+  const whatsappUrl =
+    'https://wa.me/' + storePhone + '?text=' + encodeURIComponent(msgLines.join('\n'))
+
   const mpToken = $secrets.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
+  const pagamentoStatus =
+    method === 'whatsapp' ? 'combinar_no_whatsapp' : mpToken ? 'a_iniciar' : 'pending_integration'
+
   return e.json(201, {
     id: order.id,
     code: code,
     total: totalCents / 100,
+    total_formatado: 'R$ ' + totalFmt,
     tier: tier,
     segmento: segmento,
     pieces: pieces,
     installments: installments,
+    whatsapp_url: whatsappUrl,
+    whatsapp_numero: storePhone,
     payment: {
       method: method,
-      status: mpToken ? 'a_iniciar' : 'pending_integration',
+      status: pagamentoStatus,
     },
   })
 })
