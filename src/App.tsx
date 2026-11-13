@@ -27,6 +27,7 @@ import MinhaConta from './pages/MinhaConta'
 import Conversas from './pages/Conversas'
 import Integracoes from './pages/Integracoes'
 import Pagamentos from './pages/Pagamentos'
+import ChavePix from './pages/ChavePix'
 import FinanceiroTiny from './pages/FinanceiroTiny'
 import ContasTiny from './pages/ContasTiny'
 import FinanceiroConfig from './pages/FinanceiroConfig'
@@ -100,6 +101,7 @@ const App = () => (
             <Route path="/equipe" element={<Equipe />} />
             <Route path="/integracoes" element={<Integracoes />} />
             <Route path="/pagamentos" element={<Pagamentos />} />
+            <Route path="/chave-pix" element={<ChavePix />} />
             <Route path="/financeiro/tiny" element={<FinanceiroTiny />} />
             <Route path="/financeiro/contas" element={<ContasTiny />} />
             <Route path="/minha-conta" element={<MinhaConta />} />
