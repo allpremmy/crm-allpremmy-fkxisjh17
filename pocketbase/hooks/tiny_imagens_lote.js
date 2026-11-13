@@ -68,6 +68,9 @@ cronAdd('tiny_imagens_lote', '*/10 * * * *', () => {
   }
 
   // ---- todos os produtos ainda sem foto ----
+  // Os campos sao carregados com get() em vez de string vazia: no PocketBase
+  // um campo texto nao preenchido pode vir como "" ou como null, e o filtro
+  // precisa pegar os dois casos.
   let pendentes = []
   try {
     pendentes = $app.findRecordsByFilter(
@@ -79,6 +82,18 @@ cronAdd('tiny_imagens_lote', '*/10 * * * *', () => {
     )
   } catch (_) {
     pendentes = []
+  }
+  if (!pendentes.length) {
+    // fallback: varre sem filtro e separa em memoria (o filtro acima pode
+    // nao casar com null dependendo do driver)
+    try {
+      const todos = $app.findRecordsByFilter('products', 'tiny_id != ""', '-stock', 4000, 0)
+      for (let i = 0; i < todos.length; i++) {
+        const v = todos[i].get('image_url')
+        const vazio = v === '' || v === null || v === undefined
+        if (vazio) pendentes.push(todos[i])
+      }
+    } catch (_) {}
   }
   if (!pendentes.length) return
 
@@ -133,15 +148,23 @@ cronAdd('tiny_imagens_lote', '*/10 * * * *', () => {
         headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
         timeout: 25,
       })
-      if (res.statusCode === 429) break // estourou o limite: para e volta no proximo ciclo
-      if (res.statusCode !== 200) {
+      // BUG CORRIGIDO em 13/11/2026: o $http.send do PocketBase devolve o
+      // status em `res.status`, NAO em `res.statusCode`. Como `statusCode`
+      // era sempre undefined, a condicao `!== 200` dava verdadeira sempre e
+      // o cron pulava TODOS os produtos sem buscar foto — por isso travou em
+      // 217. O log mostrava "produtos: HTTP undefined".
+      const st = res.status !== undefined ? res.status : res.statusCode
+      if (st === 429) break // estourou o limite: para e volta no proximo ciclo
+      if (st !== 200) {
         gruposFeitos++
         continue
       }
       let list = res.json
-      if (!list) {
+      if (!list && res.body) {
         try {
-          list = JSON.parse(new TextDecoder('utf-8').decode(res.body))
+          const txt =
+            typeof res.body === 'string' ? res.body : new TextDecoder('utf-8').decode(res.body)
+          list = JSON.parse(txt)
         } catch (_) {
           list = null
         }

@@ -98,9 +98,12 @@ routerAdd(
           timeout: 60,
         })
         let data = res.json
-        if (!data) {
+        if (!data && res.body) {
           try {
-            data = JSON.parse(new TextDecoder('utf-8').decode(res.body))
+            // res.body pode vir como string ou como ArrayBuffer: tratar os dois
+            const txt =
+              typeof res.body === 'string' ? res.body : new TextDecoder('utf-8').decode(res.body)
+            data = JSON.parse(txt)
           } catch (_) {
             data = null
           }
