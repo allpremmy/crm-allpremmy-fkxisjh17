@@ -1,0 +1,84 @@
+// GET /backend/v1/app/produtos — catálogo do app.
+// O preço é SEMPRE calculado aqui: revendedor aprovado paga 65% do preço de
+// varejo (35% de desconto). O app nunca calcula nem envia preço.
+routerAdd('GET', '/backend/v1/app/produtos', (e) => {
+  // ---- perfil: token opcional (visitante cai em varejo) ----
+  let tier = 'varejo'
+  let userId = ''
+  const auth = e.request.header.get('Authorization') || ''
+  if (auth.indexOf('Bearer ') === 0) {
+    try {
+      const u = $app.findAuthRecordByToken(auth.slice(7))
+      if (u) {
+        userId = u.id
+        if (u.getString('tier') === 'revendedor' && u.getBool('tier_approved')) tier = 'revendedor'
+      }
+    } catch (_) {
+      tier = 'varejo'
+    }
+  }
+
+  // ---- preço: centavos primeiro, para não tropeçar em float ----
+  const priceOf = function (base) {
+    const cents = Math.round(Number(base || 0) * 100)
+    if (tier === 'revendedor') return Math.round((cents * 65) / 100) / 100
+    return cents / 100
+  }
+
+  const clean = function (s) {
+    return String(s === null || s === undefined ? '' : s).replace(/["\\]/g, '')
+  }
+
+  const q = e.request.url.query()
+  const category = clean(q.get('categoria'))
+  const search = clean(q.get('q'))
+  let page = parseInt(q.get('page'), 10) || 1
+  if (page < 1) page = 1
+  let perPage = parseInt(q.get('perPage'), 10) || 24
+  if (perPage < 1) perPage = 24
+  if (perPage > 60) perPage = 60
+
+  const parts = ['active = true']
+  if (category) parts.push('category = "' + category + '"')
+  if (search) parts.push('name ~ "' + search + '"')
+  const filter = parts.join(' && ')
+
+  let records = []
+  try {
+    records = $app.findRecordsByFilter('products', filter, 'name', 0, 0)
+  } catch (err) {
+    throw new InternalServerError('Não foi possível ler o catálogo agora.')
+  }
+
+  const start = (page - 1) * perPage
+  const slice = records.slice(start, start + perPage)
+  const items = []
+  for (let i = 0; i < slice.length; i++) {
+    const r = slice[i]
+    const base = r.getFloat('price')
+    const stock = r.getFloat('stock')
+    items.push({
+      id: r.id,
+      name: r.getString('name'),
+      sku: r.getString('sku'),
+      category: r.getString('category'),
+      segment: r.getString('segment'),
+      price: priceOf(base),
+      price_varejo: Math.round(base * 100) / 100,
+      discount_pct: tier === 'revendedor' ? 35 : 0,
+      image_url: r.getString('image_url') || null,
+      sizes: r.getStringSlice('sizes'),
+      stock: stock,
+      available: stock > 0,
+    })
+  }
+
+  return e.json(200, {
+    tier: tier,
+    user: userId || null,
+    page: page,
+    perPage: perPage,
+    total_items: records.length,
+    items: items,
+  })
+})
