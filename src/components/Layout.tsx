@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import {
   BarChart3,
+  Building2,
   CheckSquare,
   Columns3,
   LogOut,
@@ -17,6 +18,7 @@ import {
   Undo2,
   Upload,
   Users,
+  Wallet2,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -34,6 +36,8 @@ const NAV: NavItem[] = [
   { to: '/contatos', label: 'Contatos', icon: Users },
   { to: '/contatos/importar', label: 'Importar contatos', icon: Upload },
   { to: '/pedidos', label: 'Pedidos', icon: Receipt },
+  { to: '/financeiro/recebiveis', label: 'Recebíveis', icon: Wallet2 },
+  { to: '/financeiro/configuracoes', label: 'Financeiro', icon: Building2, adminOnly: true },
   { to: '/pos-venda', label: 'Pós-venda', icon: RotateCcw },
   { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
   { to: '/catalogo', label: 'Catálogo', icon: Package },

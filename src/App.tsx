@@ -25,6 +25,8 @@ import ConfirmEmailChange from './pages/ConfirmEmailChange'
 import MinhaConta from './pages/MinhaConta'
 import Conversas from './pages/Conversas'
 import Integracoes from './pages/Integracoes'
+import FinanceiroConfig from './pages/FinanceiroConfig'
+import FinanceiroRecebiveis from './pages/FinanceiroRecebiveis'
 import { AuthProvider, useAuth } from './lib/auth'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
@@ -84,6 +86,8 @@ const App = () => (
             <Route path="/contatos" element={<Contatos />} />
             <Route path="/contatos/importar" element={<ImportarContatos />} />
             <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/financeiro/configuracoes" element={<FinanceiroConfig />} />
+            <Route path="/financeiro/recebiveis" element={<FinanceiroRecebiveis />} />
             <Route path="/pos-venda" element={<PosVenda />} />
             <Route path="/recuperacao" element={<Recuperacao />} />
             <Route path="/catalogo" element={<Catalogo />} />
