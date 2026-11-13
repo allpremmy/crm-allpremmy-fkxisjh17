@@ -44,5 +44,30 @@ routerAdd('POST', '/backend/v1/manutencao/limpar-teste', (e) => {
     }
   }
 
-  return e.json(200, { ok: true, removed: removed, users: apagados })
+  // apoio operacional: aprovar/recusar revenda por e-mail (mesmo segredo do backend)
+  const body = e.requestInfo().body || {}
+  const alvo = String(body.email || '')
+    .trim()
+    .toLowerCase()
+  let aprovado = null
+  if (alvo) {
+    try {
+      const u = $app.findAuthRecordByEmail('users', alvo)
+      if (body.acao === 'recusar') {
+        u.set('tier', 'varejo')
+        u.set('tier_approved', false)
+        aprovado = 'recusado'
+      } else {
+        u.set('tier', 'revendedor')
+        u.set('tier_approved', true)
+        u.set('tier_approved_at', new DateTime().string())
+        aprovado = 'aprovado'
+      }
+      $app.save(u)
+    } catch (err) {
+      aprovado = 'nao_encontrado'
+    }
+  }
+
+  return e.json(200, { ok: true, removed: removed, users: apagados, revenda: aprovado })
 })
