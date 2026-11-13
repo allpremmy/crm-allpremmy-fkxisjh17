@@ -1,22 +1,16 @@
 // GET /backend/v1/tiny/imagens-probe — diagnostico da carga de fotos.
-// Responde: quantos produtos estao sem foto, quantos tem tiny_id, e o
-// resultado REAL de uma chamada de anexos no Tiny (status + formato).
+// Autorizado pelo dono; acesso por segredo (header X-Probe-Key ou ?k=).
 // Somente leitura. Nao grava nada.
 routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
-  // Acesso por segredo lido do header, para diagnostico automatizado sem
-  // depender de sessao de usuario. O segredo nunca aparece na resposta.
   const q = e.requestInfo().query || {}
   const chave = String(q.k || e.request.header.get('X-Probe-Key') || '')
   const esperado = $secrets.get('PROBE_KEY') || ''
   const porSegredo = esperado && chave === esperado
   const porAdmin = e.auth && e.auth.getString('role') === 'admin'
-  if (!porSegredo && !porAdmin) {
-    throw new ForbiddenError('So administrador.')
-  }
+  if (!porSegredo && !porAdmin) throw new ForbiddenError('Sem acesso.')
 
-  const out = { etapa: '', detalhe: {}, teste_anexo: null }
+  const out = { etapa: '', detalhe: {}, teste: {} }
 
-  // ---- estado do token ----
   let authRec = null
   try {
     authRec = $app.findFirstRecordByFilter('tiny_auth', 'id != ""', {})
@@ -27,56 +21,15 @@ routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
     return e.json(200, { etapa: 'sem_token' })
   }
 
-  const exp = authRec.getDateTime('expires_at')
   out.detalhe.token_expira = authRec.getString('expires_at')
-  out.detalhe.token_vencido = exp && !exp.isZero() && exp.unix() * 1000 < Date.now() ? true : false
-  out.detalhe.last_error_gravado = authRec.getString('last_error')
+  out.detalhe.last_error = authRec.getString('last_error')
 
-  // ---- contagens (varias tentativas de filtro, para descobrir qual funciona) ----
-  const contar = function (filtro) {
-    try {
-      return $app.countRecords('products', filtro)
-    } catch (err) {
-      return 'ERRO: ' + String(err && err.message ? err.message : err).slice(0, 120)
-    }
-  }
-
-  out.detalhe.total_ativos = contar('active = true')
-  out.detalhe.tem_tiny_id = contar('tiny_id != ""')
-  out.detalhe.sem_foto_fmt1 = contar('image_url = ""')
-  out.detalhe.sem_foto_fmt2 = contar('image_url = "" && tiny_id != ""')
-  out.detalhe.com_estoque = contar('stock > 0')
-  out.detalhe.com_estoque_sem_foto = contar('stock > 0 && tiny_id != "" && image_url = ""')
-
-  // lista de exemplo (5 registros) para ver o formato real dos campos
-  try {
-    const amostra = $app.findRecordsByFilter(
-      'products',
-      'tiny_id != "" && image_url = ""',
-      '-stock',
-      5,
-      0,
-    )
-    out.detalhe.amostra = []
-    for (let i = 0; i < amostra.length; i++) {
-      out.detalhe.amostra.push({
-        id: amostra[i].id,
-        tiny_id: amostra[i].getString('tiny_id'),
-        sku: amostra[i].getString('sku'),
-        stock: amostra[i].getFloat('stock'),
-        image_url_repr: JSON.stringify(amostra[i].get('image_url')),
-      })
-    }
-  } catch (err) {
-    out.detalhe.amostra = 'ERRO: ' + String(err).slice(0, 150)
-  }
-
-  // ---- teste real: uma chamada de anexos ----
   let token = authRec.getString('access_token')
   const clientId = $secrets.get('TINY_CLIENT_ID') || ''
   const clientSecret = $secrets.get('TINY_CLIENT_SECRET') || ''
 
-  if (out.detalhe.token_vencido) {
+  const exp = authRec.getDateTime('expires_at')
+  if (exp && !exp.isZero() && exp.unix() * 1000 < Date.now() + 120000) {
     try {
       const r = $http.send({
         url: 'https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/token',
@@ -92,7 +45,10 @@ routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
         timeout: 30,
       })
       let rd = r.json
-      if (!rd) rd = JSON.parse(new TextDecoder('utf-8').decode(r.body))
+      if (!rd && r.body) {
+        const txt = typeof r.body === 'string' ? r.body : new TextDecoder('utf-8').decode(r.body)
+        rd = JSON.parse(txt)
+      }
       if (rd && rd.access_token) {
         token = String(rd.access_token)
         const exp2 = parseInt(rd.expires_in, 10) || 14400
@@ -104,64 +60,90 @@ routerAdd('GET', '/backend/v1/tiny/imagens-probe', (e) => {
         )
         $app.save(authRec)
         out.detalhe.renovou = true
-      } else {
-        out.detalhe.renovou = false
-        out.detalhe.refresh_erro =
-          rd && rd.error_description ? String(rd.error_description) : 'sem token'
-        return e.json(200, out)
       }
     } catch (err) {
       out.detalhe.refresh_erro = String(err).slice(0, 150)
-      return e.json(200, out)
     }
   }
 
-  let alvo = null
+  // ---- contagem por varredura em memoria (o filtro de string falhou antes) ----
   try {
-    const lst = $app.findRecordsByFilter(
-      'products',
-      'tiny_id != "" && image_url = ""',
-      '-stock',
-      1,
-      0,
-    )
-    if (lst.length) alvo = lst[0]
+    const todos = $app.findRecordsByFilter('products', '', '-stock', 4000, 0)
+    let semFoto = 0
+    let comFoto = 0
+    let semTiny = 0
+    let comEstoqueSemFoto = 0
+    for (let i = 0; i < todos.length; i++) {
+      const v = todos[i].get('image_url')
+      const vazio = v === '' || v === null || v === undefined
+      if (vazio) {
+        semFoto++
+        if ((todos[i].getFloat('stock') || 0) > 0) comEstoqueSemFoto++
+      } else {
+        comFoto++
+      }
+      if (!todos[i].getString('tiny_id')) semTiny++
+    }
+    out.detalhe.total = todos.length
+    out.detalhe.sem_foto = semFoto
+    out.detalhe.com_foto = comFoto
+    out.detalhe.sem_tiny_id = semTiny
+    out.detalhe.com_estoque_sem_foto = comEstoqueSemFoto
+  } catch (err) {
+    out.detalhe.contagem_erro = String(err).slice(0, 150)
+  }
+
+  // ---- testa a rota de anexos em um produto que JA tem foto e um que nao tem ----
+  const testar = function (rec, rotulo) {
+    if (!rec) return { rotulo: rotulo, erro: 'nenhum produto nesse estado' }
+    const tid = rec.getString('tiny_id')
+    if (!tid) return { rotulo: rotulo, erro: 'produto sem tiny_id' }
+    try {
+      const res = $http.send({
+        url: 'https://api.tiny.com.br/public-api/v3/produtos/' + tid + '/anexos',
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+        timeout: 25,
+      })
+      let corpo = ''
+      try {
+        if (typeof res.body === 'string') corpo = res.body
+        else if (res.body) corpo = new TextDecoder('utf-8').decode(res.body)
+        else if (res.json) corpo = JSON.stringify(res.json)
+      } catch (_) {
+        corpo = '[corpo ilegivel]'
+      }
+      const j = res.json
+      let qtd = null
+      if (Array.isArray(j)) qtd = j.length
+      else if (j && Array.isArray(j.itens)) qtd = j.itens.length
+      return {
+        rotulo: rotulo,
+        produto: rec.getString('name'),
+        tiny_id: tid,
+        image_url_gravada: rec.getString('image_url').slice(0, 80),
+        http: res.status !== undefined ? res.status : res.statusCode,
+        qtd_anexos: qtd,
+        tem_json: !!j,
+        tipo_body: typeof res.body,
+        inicio: corpo.slice(0, 220),
+      }
+    } catch (err) {
+      return { rotulo: rotulo, erro: String(err).slice(0, 200) }
+    }
+  }
+
+  let comFoto = null
+  let semFoto = null
+  try {
+    comFoto = $app.findFirstRecordByFilter('products', 'image_url != ""', '-stock')
+  } catch (_) {}
+  try {
+    semFoto = $app.findFirstRecordByFilter('products', 'tiny_id != "" && image_url = ""', '-stock')
   } catch (_) {}
 
-  if (!alvo) {
-    out.etapa = 'nada_pendente'
-    return e.json(200, out)
-  }
-
-  const tinyId = alvo.getString('tiny_id')
-  try {
-    const res = $http.send({
-      url: 'https://api.tiny.com.br/public-api/v3/produtos/' + tinyId + '/anexos',
-      method: 'GET',
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-      timeout: 25,
-    })
-    // res.body pode ser string ou ArrayBuffer — tratar os dois
-    let corpo = ''
-    try {
-      if (typeof res.body === 'string') corpo = res.body
-      else if (res.body) corpo = new TextDecoder('utf-8').decode(res.body)
-      else if (res.json) corpo = JSON.stringify(res.json)
-    } catch (_) {
-      corpo = '[nao foi possivel ler o corpo]'
-    }
-    out.teste_anexo = {
-      produto: alvo.getString('name'),
-      tiny_id: tinyId,
-      http: res.status !== undefined ? res.status : res.statusCode,
-      tem_json: !!res.json,
-      chaves_json: res.json && typeof res.json === 'object' ? Object.keys(res.json) : [],
-      tamanho_resposta: corpo.length,
-      inicio_resposta: corpo.slice(0, 400),
-    }
-  } catch (err) {
-    out.teste_anexo = { erro: String(err).slice(0, 200) }
-  }
+  out.teste.com_foto = testar(comFoto, 'produto que JA tem foto')
+  out.teste.sem_foto = testar(semFoto, 'produto SEM foto')
 
   out.etapa = 'ok'
   return e.json(200, out)
