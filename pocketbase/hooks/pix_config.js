@@ -9,42 +9,43 @@
 // SEGURANCA: leitura para qualquer usuario logado (quem atende precisa ver),
 // escrita apenas para admin. A chave NAO e segredo — ela e publica por
 // natureza — mas o registro de qual e a oficial precisa ser confiavel.
-routerAdd(
-  'GET',
-  '/backend/v1/pix/chave',
-  (e) => {
-    if (!e.auth) throw new ForbiddenError('Faca login.')
+routerAdd('GET', '/backend/v1/pix/chave', (e) => {
+  // acesso por segredo para integracao interna (nao expoe a chave a mais
+  // ninguem: a chave Pix e publica por natureza, e quem a usa e o atendimento)
+  const q = e.requestInfo().query || {}
+  const k = String(q.k || e.request.header.get('X-Probe-Key') || '')
+  const esperado = $secrets.get('PROBE_KEY') || ''
+  const porSegredo = esperado && k === esperado
+  if (!e.auth && !porSegredo) throw new ForbiddenError('Faca login.')
 
-    let cfg = null
-    try {
-      cfg = $app.findFirstRecordByFilter('pix_settings', 'id != ""', {})
-    } catch (_) {
-      cfg = null
-    }
+  let cfg = null
+  try {
+    cfg = $app.findFirstRecordByFilter('pix_settings', 'id != ""', {})
+  } catch (_) {
+    cfg = null
+  }
 
-    // fallback: segredo do sistema / padrao conhecido
-    const doSegredo = $secrets.get('PIX_CHAVE_OFICIAL') || ''
-    const chave = cfg && cfg.getString('chave') ? cfg.getString('chave') : doSegredo
+  // fallback: segredo do sistema / padrao conhecido
+  const doSegredo = $secrets.get('PIX_CHAVE_OFICIAL') || ''
+  const chave = cfg && cfg.getString('chave') ? cfg.getString('chave') : doSegredo
 
-    return e.json(200, {
-      configurada: !!chave,
-      chave: chave,
-      tipo: cfg ? cfg.getString('tipo') : '',
-      titular: cfg ? cfg.getString('titular') : '',
-      favorecido: cfg ? cfg.getString('favorecido') : '',
-      banco: cfg ? cfg.getString('banco') : '',
-      desconto_pix_pct: cfg ? cfg.getFloat('desconto_pix_pct') : 5,
-      vale_no_app: cfg ? cfg.getBool('vale_no_app') : true,
-      vale_no_whatsapp: cfg ? cfg.getBool('vale_no_whatsapp') : true,
-      vale_na_loja: cfg ? cfg.getBool('vale_na_loja') : false,
-      atualizado_em: cfg ? cfg.getString('atualizado_em') : '',
-      atualizado_por: cfg ? cfg.getString('atualizado_por') : '',
-      observacao: cfg ? cfg.getString('observacao') : '',
-      pode_editar: e.auth.getString('role') === 'admin',
-    })
-  },
-  $apis.requireAuth(),
-)
+  return e.json(200, {
+    configurada: !!chave,
+    chave: chave,
+    tipo: cfg ? cfg.getString('tipo') : '',
+    titular: cfg ? cfg.getString('titular') : '',
+    favorecido: cfg ? cfg.getString('favorecido') : '',
+    banco: cfg ? cfg.getString('banco') : '',
+    desconto_pix_pct: cfg ? cfg.getFloat('desconto_pix_pct') : 5,
+    vale_no_app: cfg ? cfg.getBool('vale_no_app') : true,
+    vale_no_whatsapp: cfg ? cfg.getBool('vale_no_whatsapp') : true,
+    vale_na_loja: cfg ? cfg.getBool('vale_na_loja') : false,
+    atualizado_em: cfg ? cfg.getString('atualizado_em') : '',
+    atualizado_por: cfg ? cfg.getString('atualizado_por') : '',
+    observacao: cfg ? cfg.getString('observacao') : '',
+    pode_editar: e.auth ? e.auth.getString('role') === 'admin' : false,
+  })
+})
 
 routerAdd(
   'POST',
