@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T16:20:38.448Z",
+  "generatedAt": "2026-11-13T16:24:29.724Z",
   "collections": [
     {
       "name": "users",
@@ -7,7 +7,7 @@
       "apiRules": {
         "list": "@request.auth.id != '' && (id = @request.auth.id || @request.auth.role = \"admin\")",
         "view": "@request.auth.id != '' && (id = @request.auth.id || @request.auth.role = \"admin\")",
-        "create": "(@request.auth.id = \"\" && @request.body.role = \"vendedor\" && (@request.body.tier = \"varejo\" || @request.body.tier = \"\" || @request.body.tier = null) && @request.body.tier_approved:isset = false) || @request.auth.role = \"admin\"",
+        "create": "(@request.auth.id = \"\" && (@request.body.role = \"vendedor\" || @request.body.role:isset = false) && (@request.body.tier:isset = false || @request.body.tier = \"\" || @request.body.tier = \"varejo\") && (@request.body.tier_approved:isset = false || @request.body.tier_approved = false)) || @request.auth.role = \"admin\"",
         "update": "(@request.auth.id = id && @request.body.role:changed = false && @request.body.tier:changed = false && @request.body.tier_approved:changed = false) || @request.auth.role = \"admin\"",
         "delete": "@request.auth.id != '' && @request.auth.role = \"admin\""
       },
