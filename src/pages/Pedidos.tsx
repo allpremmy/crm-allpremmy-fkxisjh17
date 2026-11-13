@@ -43,6 +43,9 @@ type FormState = {
   placed_at: string
   delivery_at: string
   notes: string
+  segmento: string
+  forma_pagamento_id: string
+  parcelas: string
   items: ItemDraft[]
 }
 
@@ -65,6 +68,9 @@ const EMPTY = (): FormState => ({
   placed_at: todayInput(),
   delivery_at: '',
   notes: '',
+  segmento: 'varejo',
+  forma_pagamento_id: '',
+  parcelas: '1',
   items: [newItem()],
 })
 
@@ -80,6 +86,7 @@ export default function Pedidos() {
   })
   const { items: contacts } = useList<Contact>('contacts', { sort: 'name' })
   const { items: products } = useList<Product>('products', { sort: 'name' })
+  const { items: formas } = useList<any>('payment_methods', { sort: 'nome' })
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY())
   const [editingItems, setEditingItems] = useState<OrderItem[]>([])
@@ -119,6 +126,9 @@ export default function Pedidos() {
         placed_at: o.placed_at ? o.placed_at.slice(0, 10) : '',
         delivery_at: o.delivery_at ? o.delivery_at.slice(0, 10) : '',
         notes: o.notes ?? '',
+        segmento: (o as any).segmento ?? 'varejo',
+        forma_pagamento_id: (o as any).forma_pagamento_id ?? '',
+        parcelas: String((o as any).parcelas ?? 1),
         items: [],
       })
       setOpen(true)
@@ -171,6 +181,9 @@ export default function Pedidos() {
         delivery_at: form.delivery_at || null,
         notes: form.notes,
         total,
+        segmento: form.segmento || 'varejo',
+        forma_pagamento_id: form.forma_pagamento_id || null,
+        parcelas: Number(form.parcelas) > 0 ? Number(form.parcelas) : 1,
       }
 
       let orderId = form.id
@@ -344,6 +357,42 @@ export default function Pedidos() {
                 type="date"
                 value={form.delivery_at}
                 onChange={(e) => setForm({ ...form, delivery_at: e.target.value })}
+              />
+            </Field>
+            <Field label="Segmento" hint="Varejo ou atacado. O recebível herda este campo.">
+              <NativeSelect
+                value={form.segmento}
+                onChange={(v) => setForm({ ...form, segmento: v })}
+                options={[
+                  { value: 'varejo', label: 'Varejo' },
+                  { value: 'atacado', label: 'Atacado' },
+                  { value: 'outro', label: 'Outro' },
+                ]}
+              />
+            </Field>
+            <Field
+              label="Forma de pagamento"
+              hint="Sem forma vigente na data do pedido, o recebível não é gerado."
+            >
+              <NativeSelect
+                value={form.forma_pagamento_id}
+                onChange={(v) => setForm({ ...form, forma_pagamento_id: v })}
+                options={formas.map((f) => ({
+                  value: f.id,
+                  label: `${f.nome}${f.taxa_pct != null ? ` (${f.taxa_pct}%)` : ''}`,
+                }))}
+                placeholder="Escolha a forma"
+              />
+            </Field>
+            <Field
+              label="Parcelas"
+              hint="Precisa existir taxa para este número de parcelas na forma escolhida."
+            >
+              <Input
+                type="number"
+                min={1}
+                value={form.parcelas}
+                onChange={(e) => setForm({ ...form, parcelas: e.target.value })}
               />
             </Field>
           </div>
