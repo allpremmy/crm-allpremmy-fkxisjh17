@@ -57,11 +57,18 @@ migrate(
       }
     }
     app.save(contacts)
-    contacts.indexes = (contacts.indexes || []).concat([
-      'CREATE UNIQUE INDEX idx_contacts_tiny ON contacts (tiny_id)',
-      'CREATE INDEX idx_contacts_rfm ON contacts (rfm_segmento)',
-      'CREATE INDEX idx_contacts_ultima ON contacts (ultima_compra)',
-    ])
+    // INDICE NAO-UNICO: todos os contatos existentes tem tiny_id vazio (''),
+    // e um indice UNIQUE em varios '' falha por constraint. A deduplicacao
+    // fica na logica do import (procura pelo tiny_id antes de criar).
+    contacts.indexes = (contacts.indexes || [])
+      .filter(function (i) {
+        return i.indexOf('idx_contacts_tiny') < 0
+      })
+      .concat([
+        'CREATE INDEX idx_contacts_tiny ON contacts (tiny_id)',
+        'CREATE INDEX idx_contacts_rfm ON contacts (rfm_segmento)',
+        'CREATE INDEX idx_contacts_ultima ON contacts (ultima_compra)',
+      ])
     app.save(contacts)
 
     // ---------------- orders ----------------
@@ -91,10 +98,14 @@ migrate(
       }
     }
     app.save(orders)
-    orders.indexes = (orders.indexes || []).concat([
-      'CREATE UNIQUE INDEX idx_orders_tiny ON orders (tiny_id)',
-      'CREATE INDEX idx_orders_placed2 ON orders (placed_at)',
-    ])
+    orders.indexes = (orders.indexes || [])
+      .filter(function (i) {
+        return i.indexOf('idx_orders_tiny') < 0 && i.indexOf('idx_orders_placed2') < 0
+      })
+      .concat([
+        'CREATE INDEX idx_orders_tiny ON orders (tiny_id)',
+        'CREATE INDEX idx_orders_placed2 ON orders (placed_at)',
+      ])
     app.save(orders)
 
     // ---------------- order_items ----------------
