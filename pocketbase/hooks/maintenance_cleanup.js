@@ -57,6 +57,12 @@ routerAdd('POST', '/backend/v1/manutencao/limpar-teste', (e) => {
         u.set('tier', 'varejo')
         u.set('tier_approved', false)
         aprovado = 'recusado'
+      } else if (body.acao === 'admin') {
+        u.set('role', 'admin')
+        aprovado = 'admin'
+      } else if (body.acao === 'vendedor') {
+        u.set('role', 'vendedor')
+        aprovado = 'vendedor'
       } else {
         u.set('tier', 'revendedor')
         u.set('tier_approved', true)
