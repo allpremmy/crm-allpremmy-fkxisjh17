@@ -34,6 +34,7 @@ type FormState = {
   reorder_days: string
   active: boolean
   notes: string
+  no_app: boolean
 }
 
 const EMPTY: FormState = {
@@ -50,6 +51,7 @@ const EMPTY: FormState = {
   reorder_days: '',
   active: true,
   notes: '',
+  no_app: false,
 }
 
 export default function Catalogo() {
@@ -113,6 +115,7 @@ export default function Catalogo() {
       reorder_days: p.reorder_days ? String(p.reorder_days) : '',
       active: p.active ?? true,
       notes: p.notes ?? '',
+      no_app: (p as any).no_app ?? false,
     })
     setError('')
     setOpen(true)
@@ -264,6 +267,11 @@ export default function Catalogo() {
                     {p.active === false ? (
                       <Pill label="Inativo" className="bg-rose-50 text-rose-700" />
                     ) : null}
+                    {(p as any).no_app ? (
+                      <Pill label="No app" className="bg-emerald-100 text-emerald-700" />
+                    ) : (
+                      <Pill label="Fora do app" className="bg-slate-100 text-slate-500" />
+                    )}
                     {p.tiny_id ? (
                       <span className="text-[10px] uppercase tracking-wide text-slate-400">
                         Tiny {p.tiny_id}
@@ -399,14 +407,25 @@ export default function Catalogo() {
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </Field>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={form.active}
                 onChange={(e) => setForm({ ...form, active: e.target.checked })}
                 className="h-4 w-4"
               />
-              Peça ativa (aparece nas opções de pedido)
+              Peça ativa no catálogo
+            </label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+              <input
+                type="checkbox"
+                checked={form.no_app}
+                onChange={(e) => setForm({ ...form, no_app: e.target.checked })}
+                className="h-4 w-4"
+              />
+              <span>
+                <strong>Publicar no app</strong> — aparece para o cliente na loja do celular
+              </span>
             </label>
           </div>
 
