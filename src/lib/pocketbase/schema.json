@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-14T23:22:50.024Z",
+  "generatedAt": "2026-11-14T23:23:48.045Z",
   "collections": [
     {
       "name": "users",
@@ -730,13 +730,26 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "tags",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "busca_texto",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_products_sku ON products (sku)",
         "CREATE INDEX idx_products_tiny ON products (tiny_id)",
         "CREATE INDEX idx_products_segment ON products (segment)",
-        "CREATE INDEX idx_products_no_app ON products (no_app)"
+        "CREATE INDEX idx_products_no_app ON products (no_app)",
+        "CREATE INDEX idx_products_busca ON products (busca_texto)"
       ]
     },
     {
@@ -3939,6 +3952,148 @@
         {
           "name": "atualizado_por",
           "type": "text",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "size_guides",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "categoria",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tamanho",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "torax_cm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comprimento_cm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "manga_cm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cintura_cm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quadril_cm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "corpo_peito_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "corpo_peito_max",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "corpo_cintura_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "corpo_cintura_max",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "altura_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "altura_max",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ordem",
+          "type": "number",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "search_terms",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "termo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "categorias",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "palavras",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
           "required": false,
           "system": false
         }
