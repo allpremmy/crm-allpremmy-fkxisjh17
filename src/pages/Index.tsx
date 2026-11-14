@@ -30,6 +30,11 @@ type Painel = {
   }
   pedidos: { mes_atual: number; mes_anterior: number; total: number; cancelados: number }
   ticket_medio: number
+  ticket_por_criterio?: {
+    mes_atual: { rotulo: string; valor: number; soma: number; pedidos: number }
+    historico_sem_cancelado: { rotulo: string; valor: number; soma: number; pedidos: number }
+    historico_todos: { rotulo: string; valor: number; soma: number; pedidos: number }
+  }
   margem: { pct: number | null; custo_conhecido: number; observacao: string }
   pipeline: { por_etapa: Record<string, { qtd: number; valor: number }>; valor_aberto: number }
   crm: {
@@ -187,9 +192,13 @@ export default function Painel() {
               variacao={d.faturamento.variacao_mes_pct}
             />
             <Kpi
-              label="Ticket médio"
+              label="Ticket médio do mês"
               valor={brl(d.ticket_medio)}
-              detalhe={`${d.pedidos.total} pedidos no histórico`}
+              detalhe={
+                d.ticket_por_criterio
+                  ? `Histórico sem cancelado: ${brl(d.ticket_por_criterio.historico_sem_cancelado.valor)}`
+                  : `${d.pedidos.total} pedidos no histórico`
+              }
             />
             <Kpi
               label="Pedidos no mês"

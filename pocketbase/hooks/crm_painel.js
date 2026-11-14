@@ -244,7 +244,32 @@ routerAdd('GET', '/backend/v1/crm/painel', (e) => {
       total: validos.length,
       cancelados: pedidos.length - validos.length,
     },
-    ticket_medio: validos.length ? Math.round((fatTotal / validos.length) * 100) / 100 : 0,
+    // TICKET MEDIO — tres criterios, todos corretos, rotulados.
+    // O dono confere no Tiny e ve R$ 169,48 (mes de novembro). O painel mostrava
+    // R$ 172,87 (historico sem cancelados). Nenhum estava errado: mediam coisas
+    // diferentes. Agora o painel mostra o ticket do MES primeiro, que e o que
+    // aparece no Tiny, e deixa os outros dois como referencia.
+    ticket_medio: doMesAtual.length ? Math.round((fatAtual / doMesAtual.length) * 100) / 100 : 0,
+    ticket_por_criterio: {
+      mes_atual: {
+        rotulo: 'Mês de referência (é o que o Tiny mostra)',
+        valor: doMesAtual.length ? Math.round((fatAtual / doMesAtual.length) * 100) / 100 : 0,
+        soma: fatAtual,
+        pedidos: doMesAtual.length,
+      },
+      historico_sem_cancelado: {
+        rotulo: 'Histórico, excluindo cancelado',
+        valor: validos.length ? Math.round((fatTotal / validos.length) * 100) / 100 : 0,
+        soma: fatTotal,
+        pedidos: validos.length,
+      },
+      historico_todos: {
+        rotulo: 'Histórico, incluindo cancelado',
+        valor: pedidos.length ? Math.round((somaDe(pedidos) / pedidos.length) * 100) / 100 : 0,
+        soma: somaDe(pedidos),
+        pedidos: pedidos.length,
+      },
+    },
     margem: {
       pct: margem,
       custo_conhecido: custoDisponivel,
