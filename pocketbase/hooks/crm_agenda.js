@@ -82,6 +82,7 @@ routerAdd('GET', '/backend/v1/crm/agenda', (e) => {
     }
 
     const nome = String(c.getString('name') || '').trim()
+    const nomeL = nome.toLowerCase()
     const qtd = c.getInt('qtd_compras') || 0
     const total = c.getFloat('total_gasto') || 0
     const dias = c.getInt('dias_sem_comprar') || 0
