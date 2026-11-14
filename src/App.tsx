@@ -32,6 +32,7 @@ import FinanceiroTiny from './pages/FinanceiroTiny'
 import ContasTiny from './pages/ContasTiny'
 import AppPublicacao from './pages/AppPublicacao'
 import AgendaVendedor from './pages/AgendaVendedor'
+import Campanhas from './pages/Campanhas'
 import FinanceiroConfig from './pages/FinanceiroConfig'
 import FinanceiroRecebiveis from './pages/FinanceiroRecebiveis'
 import BaseClientes from './pages/BaseClientes'
@@ -114,6 +115,7 @@ const App = () => (
             <Route path="/financeiro/contas" element={<ContasTiny />} />
             <Route path="/publicar-app" element={<AppPublicacao />} />
             <Route path="/agenda" element={<AgendaVendedor />} />
+            <Route path="/campanhas" element={<Campanhas />} />
             <Route path="/minha-conta" element={<MinhaConta />} />
           </Route>
           <Route path="*" element={<NotFound />} />
