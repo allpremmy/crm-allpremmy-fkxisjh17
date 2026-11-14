@@ -103,6 +103,7 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
   let comDescricao = 0
   let semDescricao = 0
   const amostra = []
+  const brutos = []
 
   for (let i = 0; i < alvos.length && processados < TETO; i++) {
     const rec = alvos[i]
@@ -195,6 +196,16 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
       $app.save(rec)
       processados++
 
+      if (brutos.length < 2 && d.descricaoComplementar) {
+        const b = String(d.descricaoComplementar)
+        brutos.push({
+          nome: rec.getString('name').slice(0, 40),
+          tamanho: b.length,
+          // primeiros 900 chars crus, para eu ver o formato real
+          cru: b.slice(0, 900),
+        })
+      }
+
       if (amostra.length < 6) {
         amostra.push({
           nome: rec.getString('name').slice(0, 55),
@@ -216,6 +227,7 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
     com_descricao: comDescricao,
     sem_descricao: semDescricao,
     faltam: Math.max(0, alvos.length - processados),
+    brutos: brutos,
     amostra: amostra,
   })
 })
