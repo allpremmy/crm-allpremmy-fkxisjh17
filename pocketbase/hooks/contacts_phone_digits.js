@@ -8,31 +8,50 @@
 // desfazia uma correção manual, porque o hook roda depois do save.
 // Agora o hook sempre grava a forma canônica: 55 + DDD + número, com o nono
 // dígito no celular.
+//
+// ATENÇÃO: a lógica fica DENTRO de cada callback. O JSVM do PocketBase executa
+// cada callback em uma VM separada e uma função declarada no topo do arquivo
+// não existe em tempo de execução (o QA reprova com "hook scoping error").
 onRecordCreate((e) => {
   try {
-    e.record.set('phone_digits', canonico(e.record.getString('phone')))
+    let d = String(e.record.getString('phone') || '').replace(/\D/g, '')
+    if (d) {
+      if (d.indexOf('55') !== 0 || d.length < 12) {
+        if (d.length === 10) {
+          const p = d.charAt(2)
+          d =
+            '55' +
+            (p === '6' || p === '7' || p === '8' || p === '9'
+              ? d.slice(0, 2) + '9' + d.slice(2)
+              : d)
+        } else if (d.length === 11) {
+          d = '55' + d
+        }
+      }
+      e.record.set('phone_digits', d)
+    }
   } catch (_) {}
   e.next()
 }, 'contacts')
 
 onRecordUpdate((e) => {
   try {
-    e.record.set('phone_digits', canonico(e.record.getString('phone')))
+    let d = String(e.record.getString('phone') || '').replace(/\D/g, '')
+    if (d) {
+      if (d.indexOf('55') !== 0 || d.length < 12) {
+        if (d.length === 10) {
+          const p = d.charAt(2)
+          d =
+            '55' +
+            (p === '6' || p === '7' || p === '8' || p === '9'
+              ? d.slice(0, 2) + '9' + d.slice(2)
+              : d)
+        } else if (d.length === 11) {
+          d = '55' + d
+        }
+      }
+      e.record.set('phone_digits', d)
+    }
   } catch (_) {}
   e.next()
 }, 'contacts')
-
-function canonico(v) {
-  let d = String(v || '').replace(/\D/g, '')
-  if (!d) return ''
-  if (d.indexOf('55') === 0 && d.length >= 12) return d
-  if (d.length === 10) {
-    const p = d.charAt(2)
-    // celular antigo (8 dígitos começando em 6-9) recebe o nono dígito
-    if (p === '6' || p === '7' || p === '8' || p === '9')
-      return '55' + d.slice(0, 2) + '9' + d.slice(2)
-    return '55' + d
-  }
-  if (d.length === 11) return '55' + d
-  return d
-}
