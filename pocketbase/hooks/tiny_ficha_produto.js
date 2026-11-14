@@ -132,8 +132,21 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
       // atendimento: tags nao agregam e poluem a ficha.
       const limpar = function (s) {
         let t = String(s || '')
-        // remove blocos que sao colagem de ferramenta (ex.: resposta de IA)
-        t = t.replace(/<div[^>]*container[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi, ' ')
+
+        // 1) EXTRAI SO O TEXTO DOS ELEMENTOS DE CONTEUDO.
+        // O Tiny guarda HTML colado de ferramenta de IA (divs aninhados), e o
+        // texto util fica dentro de h1..h6, p e li. Em vez de tentar remover
+        // os divs (o que apagava o conteudo junto), pegamos os blocos de texto.
+        const blocos = []
+        const re = /<(h[1-6]|p|li)[^>]*>([\s\S]*?)<\/\1>/gi
+        let m
+        while ((m = re.exec(t)) !== null) {
+          blocos.push(m[2])
+        }
+        if (blocos.length) {
+          t = blocos.join('\n')
+        }
+
         // decodifica entidades mais comuns
         t = t.replace(/&nbsp;/g, ' ')
         t = t.replace(/&amp;/g, '&')
