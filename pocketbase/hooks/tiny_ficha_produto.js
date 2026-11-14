@@ -127,15 +127,56 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
       }
 
       // ---- monta a descricao: complementar + observacoes ----
-      const partes = []
-      if (d.descricaoComplementar) partes.push(String(d.descricaoComplementar))
-      if (d.observacoes) partes.push(String(d.observacoes))
-      const texto = partes.join('\n\n').trim()
+      // O Tiny devolve HTML. Precisamos de texto limpo para o app e para o
+      // atendimento: tags nao agregam e poluem a ficha.
+      const limpar = function (s) {
+        let t = String(s || '')
+        // remove blocos que sao colagem de ferramenta (ex.: resposta de IA)
+        t = t.replace(/<div[^>]*container[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi, ' ')
+        // decodifica entidades mais comuns
+        t = t.replace(/&nbsp;/g, ' ')
+        t = t.replace(/&amp;/g, '&')
+        t = t.replace(/&lt;/g, '<')
+        t = t.replace(/&gt;/g, '>')
+        t = t.replace(/&quot;/g, '"')
+        t = t.replace(/&#39;/g, "'")
+        t = t.replace(/&aacute;/g, 'a').replace(/&eacute;/g, 'e')
+        t = t.replace(/&iacute;/g, 'i').replace(/&oacute;/g, 'o')
+        t = t.replace(/&uacute;/g, 'u').replace(/&atilde;/g, 'a')
+        t = t.replace(/&otilde;/g, 'o').replace(/&ccedil;/g, 'c')
+        // converte quebras
+        t = t.replace(/<br\s*\/?>/gi, '\n')
+        t = t.replace(/<\/(p|h1|h2|h3|li|div)>/gi, '\n')
+        // remove o resto das tags
+        t = t.replace(/<[^>]+>/g, ' ')
+        // normaliza espacos
+        t = t.replace(/[ \t]+/g, ' ')
+        t = t.replace(/\n{3,}/g, '\n\n')
+        return t.trim()
+      }
 
-      if (texto) {
+      const partes = []
+      if (d.descricaoComplementar) partes.push(limpar(d.descricaoComplementar))
+      if (d.observacoes) partes.push(limpar(d.observacoes))
+      let texto = partes
+        .filter(function (x) {
+          return x && x.length > 0
+        })
+        .join('\n\n')
+        .trim()
+
+      // Se sobrou so o titulo do produto (menos de 180 caracteres uteis),
+      // nao vale gravar: ficha sem conteudo e pior que ficha vazia, porque
+      // parece preenchida.
+      const nomeProduto = String(rec.getString('name') || '').slice(0, 60)
+      const semNome = texto.replace(nomeProduto, '').trim()
+      const util = semNome.length
+
+      if (util >= 180) {
         rec.set('notes', texto.slice(0, 2000))
         comDescricao++
       } else {
+        rec.set('notes', '')
         semDescricao++
       }
 
