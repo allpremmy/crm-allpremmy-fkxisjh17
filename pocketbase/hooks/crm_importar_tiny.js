@@ -205,7 +205,17 @@ routerAdd('POST', '/backend/v1/crm/importar-tiny', (e) => {
     } catch (_) {}
 
     while (paginas < MAX_PAGINAS) {
-      const r = ler('/pedidos?limit=100&offset=' + offset + '&dataInicial=' + dataInicial)
+      // O Tiny recusa dataInicial em YYYY-MM-DD (HTTP 400). Formato aceito:
+      // DD/MM/YYYY. Se falhar, cai para a consulta sem filtro de data.
+      const dataBR =
+        dataInicial.slice(8, 10) + '/' + dataInicial.slice(5, 7) + '/' + dataInicial.slice(0, 4)
+      let r = ler(
+        '/pedidos?limit=100&offset=' + offset + '&dataInicial=' + encodeURIComponent(dataBR),
+      )
+      if (r.status !== 200) {
+        out.erros.push('pedidos com data HTTP ' + r.status + ' (tentando sem filtro)')
+        r = ler('/pedidos?limit=100&offset=' + offset)
+      }
       if (r.status !== 200 || !r.d || !Array.isArray(r.d.itens)) {
         if (r.status !== 200) {
           out.erros.push('pedidos HTTP ' + r.status)
