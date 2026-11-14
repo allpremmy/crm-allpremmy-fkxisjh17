@@ -213,9 +213,16 @@ routerAdd('POST', '/backend/v1/crm/importar-itens', (e) => {
           const valor = Number(it.valorUnitario) || 0
           rec.set('unit_price', Math.round(valor * 100) / 100)
 
-          // tamanho: extrai do nome do produto quando existir
+          // tamanho: extrai do nome do produto quando existir.
+          // A grade do campo aceita 36 a 56 (numeracao) e PP..G3 (letra).
+          // Numeros fora dessa faixa — como 10 e 12 de tamanho infantil que
+          // apareceram no catalogo — NAO entram: gravar quebrava o item e
+          // perdia a venda inteira. Melhor item sem tamanho que item perdido.
           const m = /[-–]\s*(\d{2})\s*$/.exec(String(nome))
-          if (m) rec.set('size', m[1])
+          if (m) {
+            const n = parseInt(m[1], 10)
+            if (n >= 36 && n <= 56) rec.set('size', m[1])
+          }
 
           $app.save(rec)
           itensCriados++
