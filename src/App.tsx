@@ -35,6 +35,8 @@ import AgendaVendedor from './pages/AgendaVendedor'
 import FinanceiroConfig from './pages/FinanceiroConfig'
 import FinanceiroRecebiveis from './pages/FinanceiroRecebiveis'
 import BaseClientes from './pages/BaseClientes'
+import FreteConfig from './pages/FreteConfig'
+import FreteTabela from './pages/FreteTabela'
 import { AuthProvider, useAuth } from './lib/auth'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
@@ -94,6 +96,8 @@ const App = () => (
             <Route path="/contatos" element={<Contatos />} />
             <Route path="/contatos/importar" element={<ImportarContatos />} />
             <Route path="/base-clientes" element={<BaseClientes />} />
+            <Route path="/frete" element={<FreteConfig />} />
+            <Route path="/frete/tabela" element={<FreteTabela />} />
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/financeiro/configuracoes" element={<FinanceiroConfig />} />
             <Route path="/financeiro/recebiveis" element={<FinanceiroRecebiveis />} />
