@@ -89,7 +89,8 @@ routerAdd('POST', '/backend/v1/crm/importar-itens', (e) => {
     let d = res.json
     if (!d && res.body) {
       try {
-        const txt = typeof res.body === 'string' ? res.body : new TextDecoder('utf-8').decode(res.body)
+        const txt =
+          typeof res.body === 'string' ? res.body : new TextDecoder('utf-8').decode(res.body)
         d = JSON.parse(txt)
       } catch (_) {
         d = null
