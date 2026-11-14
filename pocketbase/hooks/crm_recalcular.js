@@ -45,6 +45,16 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
     const contatos = $app.findRecordsByFilter('contacts', '', '', 5000, 0)
     const pedidos = $app.findRecordsByFilter('orders', '', 'placed_at', 5000, 0)
 
+    // contatos que são registro genérico do ERP, não pessoa.
+    // "Consumidor Final" concentra 198 pedidos de balcão no Tiny e, sem esta
+    // trava, era calculado como o MELHOR cliente da base (RFM 555, campeão,
+    // R$ 40.593 de gasto) — distorcendo todo relatório e o cashback.
+    const ignorar = {}
+    try {
+      const gens = $app.findRecordsByFilter('contacts', 'tipo = "sistema"', '', 500, 0)
+      for (let i = 0; i < gens.length; i++) ignorar[gens[i].id] = true
+    } catch (_) {}
+
     // agrega pedidos por contato (ignora cancelado)
     const porContato = {}
     for (let i = 0; i < pedidos.length; i++) {
@@ -52,6 +62,7 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
       if (o.getString('status') === 'cancelado') continue
       const cid = o.getString('contact')
       if (!cid) continue
+      if (ignorar[cid]) continue
       const dt = String(o.getString('placed_at') || '').slice(0, 10)
       const v = o.getFloat('total') || 0
       if (!porContato[cid]) {
