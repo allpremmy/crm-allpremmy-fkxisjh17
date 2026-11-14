@@ -25,7 +25,9 @@ routerAdd('GET', '/backend/v1/app/lojas', (e) => {
 // Simula frete e prazo ANTES de fechar a compra (padrão Hering/Reserva).
 // O cálculo é sempre no servidor: o app nunca inventa valor de frete.
 routerAdd('GET', '/backend/v1/app/frete', (e) => {
-  const q = e.requestInfo().url.query()
+  // o PocketBase expõe os parâmetros em e.request.url.query(), não em
+  // requestInfo().url (que é undefined e derrubava a rota com TypeError).
+  const q = e.request.url.query()
   const cep = String(q.get('cep') || '').replace(/\D/g, '')
   const total = parseFloat(String(q.get('total') || '0')) || 0
 

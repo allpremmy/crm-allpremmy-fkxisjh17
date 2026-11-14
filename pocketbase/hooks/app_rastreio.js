@@ -6,7 +6,7 @@
 routerAdd('GET', '/backend/v1/app/pedidos/{code}', (e) => {
   const code = String(e.request.pathValue('code') || '').trim()
   if (!code) throw new BadRequestError('Informe o código do pedido.')
-  const q = e.requestInfo().url.query()
+  const q = e.request.url.query()
   const tel = String(q.get('phone') || '').replace(/\D/g, '')
 
   let pedido = null
