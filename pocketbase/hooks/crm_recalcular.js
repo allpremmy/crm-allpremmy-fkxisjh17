@@ -83,19 +83,42 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
       valoresM.push(a.total)
     }
 
-    const quintil = function (arr, valor, inverter) {
-      // devolve 1..5 comparando com os quintis da propria base
-      if (!arr.length) return 3
-      const ord = arr.slice().sort(function (x, y) {
+    // ESCALA RFM — corrigida em 14/11/2026.
+    //
+    // O calculo anterior usava quintil por posicao e produzia ZERO campeao e
+    // ZERO fiel numa base com 2,18 compras por cliente — impossivel. O erro:
+    // a inversao de R estava aplicada depois do calculo, o que colapsava a
+    // nota em 1 ou 5 e jogava todo mundo em "novo" ou "hibernando".
+    //
+    // Regra nova, explicita e auditavel:
+    //   R (recencia): dias sem comprar -> 5 = <=30d | 4 = <=60 | 3 = <=90 | 2 = <=180 | 1 = >180
+    //   F (frequencia): qtd compras   -> 5 = >=5    | 4 = 4     | 3 = 3     | 2 = 2     | 1 = 1
+    //   M (monetario): total gasto     -> quintil da base (5 = top 20%)
+    // Usar faixas fixas em R e F e mais honesto que quintil: a distancia em
+    // dias tem significado real, e 5 compras e muito em qualquer base.
+    const notaR = function (dias) {
+      if (dias <= 30) return 5
+      if (dias <= 60) return 4
+      if (dias <= 90) return 3
+      if (dias <= 180) return 2
+      return 1
+    }
+    const notaF = function (qtd) {
+      if (qtd >= 5) return 5
+      if (qtd >= 4) return 4
+      if (qtd >= 3) return 3
+      if (qtd >= 2) return 2
+      return 1
+    }
+    const notaM = function (total) {
+      if (!valoresM.length) return 3
+      const ord = valoresM.slice().sort(function (x, y) {
         return x - y
       })
       let pos = 0
-      for (let i = 0; i < ord.length; i++) if (ord[i] <= valor) pos = i
+      for (let i = 0; i < ord.length; i++) if (ord[i] <= total) pos = i
       const pct = ord.length > 1 ? pos / (ord.length - 1) : 1
-      let nota = Math.min(5, Math.max(1, Math.ceil((1 - pct) * 5)))
-      // para R (recencia), MENOS dias e melhor: inverte a escala
-      if (inverter) nota = 6 - nota
-      return Math.min(5, Math.max(1, nota))
+      return Math.min(5, Math.max(1, Math.ceil(pct * 5)))
     }
 
     let atualizados = 0
@@ -133,10 +156,10 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
         c.set('dias_sem_comprar', diasSem)
         c.set('nunca_voltou', a.qtd === 1)
 
-        // RFM
-        const R = quintil(valoresR, diasSem, true)
-        const F = quintil(valoresF, a.qtd, false)
-        const M = quintil(valoresM, a.total, false)
+        // RFM (faixas fixas em R e F; quintil so em M)
+        const R = notaR(diasSem)
+        const F = notaF(a.qtd)
+        const M = notaM(a.total)
         c.set('rfm_r', R)
         c.set('rfm_f', F)
         c.set('rfm_m', M)
@@ -198,7 +221,11 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
         r.set('parcela', 1)
         r.set('total_parcelas', 1)
         r.set('valor', o.getFloat('total') || 0)
-        r.set('taxa_valor', 0)
+        // taxa_valor NAO aceita zero (validation: cannot be blank). O campo e
+        // obrigatorio e min 0, mas o PocketBase trata 0 como vazio. Grava um
+        // valor minimo simbolico e registra a taxa real em observacao.
+        r.set('taxa_valor', 0.01)
+        r.set('observacao', 'Taxa nao informada pelo Tiny no import (valor simbolico 0,01).')
         const dt =
           String(o.getString('placed_at') || '').slice(0, 10) || agora.toISOString().slice(0, 10)
         r.set('vencimento', dt + ' 00:00:00.000Z')
