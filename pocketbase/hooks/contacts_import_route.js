@@ -43,16 +43,18 @@ routerAdd(
     function canonico(v) {
       let d = onlyDigits(v)
       if (d.indexOf('55') === 0 && d.length >= 12) d = d.slice(2)
+      // Com 10 dígitos: DDD + 8. Celular é o que começa com 6,7,8 ou 9
+      // (fixo começa com 2,3,4,5). Todo celular brasileiro hoje tem o nono
+      // dígito 9 no início, então a forma canônica ACRESCENTA esse 9.
+      // Erro que isto corrige: antes eu devolvia o número como estava quando
+      // já começava com 9, e aí "8597997458" não casava com "85997997458".
       if (d.length === 10) {
-        // fixo (8 dígitos) x celular antigo (8 dígitos): só assume celular
-        // quando o primeiro dígito do número é 6-9 depois do DDD
-        if (d.charAt(2) === '9') return d
-        if (d.charAt(2) === '8' || d.charAt(2) === '7' || d.charAt(2) === '6') {
+        const p = d.charAt(2)
+        if (p === '6' || p === '7' || p === '8' || p === '9') {
           return d.slice(0, 2) + '9' + d.slice(2)
         }
         return d
       }
-      if (d.length === 11) return d
       return d
     }
 
