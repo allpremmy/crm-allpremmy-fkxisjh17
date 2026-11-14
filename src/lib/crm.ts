@@ -4,6 +4,9 @@ export type Contact = {
   id: string
   name: string
   phone?: string
+  recompra_step?: number
+  recompra_next_at?: string
+  recompra_paused?: boolean
   email?: string
   doc?: string
   company?: string
@@ -274,6 +277,8 @@ export const ACTIVITY_KIND = [
   { value: 'visita', label: 'Visita' },
   { value: 'reuniao', label: 'Reunião' },
   { value: 'tarefa', label: 'Tarefa' },
+  { value: 'recompra', label: 'Recompra' },
+  { value: 'reativacao', label: 'Reativação' },
 ]
 
 export const AFTER_KIND = [
