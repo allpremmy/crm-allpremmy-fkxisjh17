@@ -159,9 +159,11 @@ routerAdd('POST', '/backend/v1/tiny/dimensoes', (e) => {
   let comDimensoes = 0
   let semDimensoes = 0
   let comPesoReal = 0
+  let pesosInconsistentes = 0
   let parouPor429 = false
   const erros = []
   const amostra = []
+  const suspeitos = []
 
   const arred = function (v, casas) {
     const f = Math.pow(10, casas)
@@ -210,7 +212,20 @@ routerAdd('POST', '/backend/v1/tiny/dimensoes', (e) => {
       const dim = d.dimensoes || {}
       const bruto = Number(dim.pesoBruto) || 0
       const liquido = Number(dim.pesoLiquido) || 0
-      const peso = bruto > 0 ? bruto : liquido
+      // O peso BRUTO é o que a transportadora cobra, então ele manda.
+      // Mas o cadastro do Tiny tem casos invertidos (bruto 0,1 com líquido
+      // 0,5 numa cueca — fisicamente impossível: embalagem não pesa menos que
+      // o produto). Nesses casos usa o maior e conta como inconsistente, para
+      // o dono corrigir no Tiny. Chutar o menor faria a loja pagar a
+      // diferença do frete sem ninguém perceber.
+      let peso = bruto
+      let inconsistente = false
+      if (bruto <= 0) peso = liquido
+      else if (liquido > bruto) {
+        peso = liquido
+        inconsistente = true
+        pesosInconsistentes++
+      }
       const altura = Number(dim.altura) || 0
       const largura = Number(dim.largura) || 0
       const comprimento = Number(dim.comprimento) || 0
@@ -292,6 +307,14 @@ routerAdd('POST', '/backend/v1/tiny/dimensoes', (e) => {
           liquido: liquido,
         })
       }
+      if (inconsistente && suspeitos.length < 10) {
+        suspeitos.push({
+          nome: rec.getString('name').slice(0, 46),
+          bruto: bruto,
+          liquido: liquido,
+          usou: peso,
+        })
+      }
     } catch (err) {
       processados++
       semDimensoes++
@@ -307,11 +330,13 @@ routerAdd('POST', '/backend/v1/tiny/dimensoes', (e) => {
     com_dimensoes: comDimensoes,
     sem_dimensoes: semDimensoes,
     com_peso: comPesoReal,
+    pesos_inconsistentes: pesosInconsistentes,
     pendentes_antes: pendentesAntes,
     pendentes_depois: Math.max(0, pendentesAntes - comDimensoes),
     parou_por_limite: parouPor429,
     teto: teto,
     amostra: amostra,
+    suspeitos: suspeitos,
     erros: erros,
   })
 })

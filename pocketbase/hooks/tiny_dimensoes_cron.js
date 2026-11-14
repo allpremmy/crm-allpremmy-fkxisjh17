@@ -4,11 +4,16 @@
 // ficha individual /produtos/{id}. São 3.417 produtos e o Tiny aceita 30
 // requisições/minuto — uma varredura completa é longa e precisa de paciência.
 //
-// Ritmo escolhido: 1 lote a cada 2 minutos com 20 produtos = no máximo 10
-// requisições/minuto. Fica BEM abaixo do limite (30), porque o mesmo token é
-// usado pela sync diária, pelo cron de fotos e pelas telas do CRM. Estourar o
-// limite derruba a integração inteira por alguns minutos, e não vale o risco
-// por um ganho de velocidade que ninguém percebe.
+// RITMO MEDIDO, NÃO ESTIMADO (14/11/2026): a primeira tentativa foi 20 produtos
+// a cada 2 minutos. Bateu em 429 no 8º produto. O limite de 30/min do Tiny não
+// é contado por requisição nossa isolada: a conta inteira divide a cota, e o
+// sync diário, o cron de fotos e as telas do CRM consomem junto.
+//
+// Ajuste: 10 produtos a cada 3 minutos = ~3,3 req/min. Lento de propósito.
+// São 3.417 produtos, então a varredura leva ~17 horas — mas roda sozinha, de
+// madrugada inclusive, e nunca derruba a integração para quem está usando o
+// CRM. Frete correto em 17 horas é melhor que catálogo fora do ar por 10
+// minutos. Quando voltar 429, o laço para e o próximo ciclo continua.
 //
 // Prioridade: publicados no app primeiro (são os que o cliente vê e cota),
 // depois o resto do catálogo. Assim o frete fica correto onde importa.
@@ -16,8 +21,8 @@
 // A lógica de busca e gravação vive na rota tiny_dimensoes.js; aqui só se
 // chama a mesma função por um segundo caminho. Como o JSVM não compartilha
 // função entre arquivos, o laço é repetido — é o preço de rodar sem sessão.
-cronAdd('tiny_dimensoes_lote', '*/2 * * * *', () => {
-  const LOTE = 20
+cronAdd('tiny_dimensoes_lote', '*/3 * * * *', () => {
+  const LOTE = 10
 
   let authRec = null
   try {
