@@ -184,7 +184,18 @@ routerAdd('GET', '/backend/v1/app/produtos/{id}', (e) => {
   })
 
   const baseCents = Math.round(r.getFloat('price') * 100)
-  const unitCents = tier === 'revendedor' ? Math.round((baseCents * 65) / 100) : baseCents
+  // mesmo piso de margem do catálogo (20%): nunca abaixo de custo * 1,25
+  let unitCents = baseCents
+  if (tier === 'revendedor') {
+    unitCents = Math.round((baseCents * 65) / 100)
+    const costCents = Math.round(r.getFloat('cost') * 100)
+    if (costCents > 0) {
+      const piso = Math.ceil(costCents / 0.8)
+      if (unitCents < piso) unitCents = piso
+    }
+  }
+  const descontoPct =
+    tier === 'revendedor' && baseCents > 0 ? Math.round((1 - unitCents / baseCents) * 100) : 0
   const stock = r.getFloat('stock')
 
   return e.json(200, {
@@ -197,7 +208,7 @@ routerAdd('GET', '/backend/v1/app/produtos/{id}', (e) => {
     segment: r.getString('segment'),
     price: unitCents / 100,
     price_varejo: baseCents / 100,
-    discount_pct: tier === 'revendedor' ? 35 : 0,
+    discount_pct: descontoPct,
     image_url: r.getString('image_url') || null,
     // sizes agora vem do nome quando o campo esta vazio
     sizes: (function () {

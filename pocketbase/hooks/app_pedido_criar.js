@@ -84,7 +84,17 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       throw new BadRequestError('Escolha o tamanho de ' + p.getString('name') + '.')
     }
     const baseCents = Math.round(p.getFloat('price') * 100)
-    const unitCents = tier === 'revendedor' ? Math.round((baseCents * 65) / 100) : baseCents
+    // MESMA REGRA DO CATÁLOGO (app_catalogo.js): 35% de desconto, mas nunca
+    // abaixo de custo * 1,25 (piso de 20% de margem bruta).
+    let unitCents = baseCents
+    if (tier === 'revendedor') {
+      unitCents = Math.round((baseCents * 65) / 100)
+      const costCents = Math.round(p.getFloat('cost') * 100)
+      if (costCents > 0) {
+        const piso = Math.ceil(costCents / 0.8)
+        if (unitCents < piso) unitCents = piso
+      }
+    }
     lineUnit.push(unitCents)
     lineCost.push(p.getFloat('cost'))
     prodRefs.push(p)

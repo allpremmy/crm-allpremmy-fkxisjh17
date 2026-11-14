@@ -19,10 +19,29 @@ routerAdd('GET', '/backend/v1/app/produtos', (e) => {
   }
 
   // ---- preço: centavos primeiro, para não tropeçar em float ----
-  const priceOf = function (base) {
+  // PISO DE MARGEM (14/11/2026): o desconto de 35% do revendedor deixava
+  // 180 produtos sendo vendidos abaixo do custo (camiseta era 25,8% do mix).
+  // Regra: o preço do revendedor NUNCA fica abaixo de custo * 1,25, ou seja,
+  // garante no mínimo 20% de margem bruta. Produto sem custo cadastrado segue
+  // com os 35% normais, porque não há como calcular o piso.
+  const MARGEM_MIN = 0.2
+  const priceCentsOf = function (base, cost) {
     const cents = Math.round(Number(base || 0) * 100)
-    if (tier === 'revendedor') return Math.round((cents * 65) / 100) / 100
-    return cents / 100
+    if (tier !== 'revendedor') return cents
+    const comDesconto = Math.round((cents * 65) / 100)
+    const costCents = Math.round(Number(cost || 0) * 100)
+    if (costCents <= 0) return comDesconto
+    const piso = Math.ceil(costCents / (1 - MARGEM_MIN))
+    return comDesconto < piso ? piso : comDesconto
+  }
+  const priceOf = function (base, cost) {
+    return priceCentsOf(base, cost) / 100
+  }
+  const descontoDe = function (base, cost) {
+    if (tier !== 'revendedor') return 0
+    const cents = Math.round(Number(base || 0) * 100)
+    if (cents <= 0) return 0
+    return Math.round((1 - priceCentsOf(base, cost) / cents) * 100)
   }
 
   const clean = function (s) {
@@ -81,6 +100,7 @@ routerAdd('GET', '/backend/v1/app/produtos', (e) => {
   for (let i = 0; i < slice.length; i++) {
     const r = slice[i]
     const base = r.getFloat('price')
+    const cost = r.getFloat('cost')
     const stock = r.getFloat('stock')
     items.push({
       id: r.id,
@@ -88,9 +108,9 @@ routerAdd('GET', '/backend/v1/app/produtos', (e) => {
       sku: r.getString('sku'),
       category: r.getString('category'),
       segment: r.getString('segment'),
-      price: priceOf(base),
+      price: priceOf(base, cost),
       price_varejo: Math.round(base * 100) / 100,
-      discount_pct: tier === 'revendedor' ? 35 : 0,
+      discount_pct: descontoDe(base, cost),
       image_url: r.getString('image_url') || null,
       sizes: r.getStringSlice('sizes'),
       stock: stock,
