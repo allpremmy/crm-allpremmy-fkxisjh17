@@ -125,13 +125,13 @@ migrate(
     seedZona({ nome: 'Sul e Centro-Oeste', prefixo: '8', valor: 48, prazo: 9, ordem: 8 })
 
     // ---------- 3) avise-me quando chegar ----------
+    // A lista "avise-me" é criada pelo próprio app (cliente anônimo), então a
+    // createRule é aberta; leitura fica só para admin e para quem tem o token.
     const lista = new Collection({
       name: 'waitlist',
       type: 'base',
-      listRule:
-        '@request.auth.id != "" && (@request.auth.role = "admin" || owner = @request.auth.id)',
-      viewRule:
-        '@request.auth.id != "" && (@request.auth.role = "admin" || owner = @request.auth.id)',
+      listRule: '@request.auth.id != "" && @request.auth.role = "admin"',
+      viewRule: '@request.auth.id != "" && @request.auth.role = "admin"',
       createRule: '',
       updateRule: '@request.auth.id != "" && @request.auth.role = "admin"',
       deleteRule: '@request.auth.id != "" && @request.auth.role = "admin"',
@@ -214,10 +214,8 @@ migrate(
     const hist = new Collection({
       name: 'order_tracking',
       type: 'base',
-      listRule:
-        '@request.auth.id != "" && (@request.auth.role = "admin" || owner = @request.auth.id)',
-      viewRule:
-        '@request.auth.id != "" && (@request.auth.role = "admin" || owner = @request.auth.id)',
+      listRule: '@request.auth.id != "" && @request.auth.role = "admin"',
+      viewRule: '@request.auth.id != "" && @request.auth.role = "admin"',
       createRule: '@request.auth.id != "" && @request.auth.role = "admin"',
       updateRule: '@request.auth.id != "" && @request.auth.role = "admin"',
       deleteRule: '@request.auth.id != "" && @request.auth.role = "admin"',
