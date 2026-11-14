@@ -117,5 +117,43 @@ routerAdd('GET', '/backend/v1/crm/auditoria', (e) => {
   }
   out.amostra = amostra
 
+  // ---- qualidade dos contatos por origem ----
+  let doWhats = 0
+  let doTiny = 0
+  let whatsComFone = 0
+  let whatsSemFone = 0
+  let nomeSuspeito = 0
+  const amostraContatos = []
+  for (let i = 0; i < contatos.length; i++) {
+    const c = contatos[i]
+    const temTiny = !!c.getString('tiny_id')
+    const fone = c.getString('phone') || c.getString('celular')
+    const nome = String(c.getString('name') || '')
+    if (temTiny) doTiny++
+    else {
+      doWhats++
+      if (fone) whatsComFone++
+      else whatsSemFone++
+    }
+    // nome que e so numero ou muito curto indica import ruim
+    if (!nome || nome.length < 3 || /^[0-9+()\s-]+$/.test(nome)) nomeSuspeito++
+    if (amostraContatos.length < 6 && !temTiny) {
+      amostraContatos.push({
+        nome: nome.slice(0, 34),
+        fone: String(fone || '').slice(0, 22),
+        kind: c.getString('kind'),
+        source: c.getString('source'),
+      })
+    }
+  }
+  out.contatos_origem = {
+    do_tiny: doTiny,
+    do_whatsapp: doWhats,
+    whats_com_telefone: whatsComFone,
+    whats_sem_telefone: whatsSemFone,
+    nome_suspeito: nomeSuspeito,
+    amostra_whatsapp: amostraContatos,
+  }
+
   return e.json(200, out)
 })
