@@ -195,12 +195,14 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
       $app.save(rec)
       processados++
 
-      if (amostra.length < 3) {
+      if (amostra.length < 6) {
         amostra.push({
-          nome: rec.getString('name').slice(0, 60),
-          tem_descricao: !!texto,
-          tamanho_descricao: texto.length,
-          inicio: texto.slice(0, 200),
+          nome: rec.getString('name').slice(0, 55),
+          tem: util >= 180,
+          util: util,
+          bruto: String(d.descricaoComplementar || '').length,
+          obs: String(d.observacoes || '').length,
+          inicio: util >= 180 ? texto.slice(0, 120) : '(vazio)',
         })
       }
     } catch (_) {
