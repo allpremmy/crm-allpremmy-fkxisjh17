@@ -1,300 +1,412 @@
-import { useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import pb from '@/lib/pocketbase/client'
-import { useList } from '@/lib/useList'
-import { useAuth } from '@/lib/auth'
 import {
-  OPEN_STAGES,
-  ORDER_STATUS,
-  STAGES,
-  AFTER_STATUS,
-  ACTIVITY_KIND,
-  brl,
-  chipOf,
-  fmtDate,
-  isOverdue,
-  isThisMonth,
-  isToday,
-  labelOf,
-  monthInput,
-  type Activity,
-  type AfterSale,
-  type Contact,
-  type Deal,
-  type Goal,
-  type Order,
-} from '@/lib/crm'
-import { Empty, KpiCard, PageTitle, Pill, Row } from '@/components/ui-kit'
-import { cn } from '@/lib/utils'
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  CalendarCheck,
+  RefreshCw,
+  ShoppingBag,
+  Target,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
+import { useAuth } from '@/lib/auth'
+import { PageTitle, Pill } from '@/components/ui-kit'
+import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+
+type Painel = {
+  gerado_em: string
+  mes_referencia: string
+  faturamento: {
+    mes_atual: number
+    mes_anterior: number
+    mesmo_mes_ano_anterior: number
+    variacao_mes_pct: number | null
+    variacao_ano_pct: number | null
+    total_periodo: number
+  }
+  pedidos: { mes_atual: number; mes_anterior: number; total: number; cancelados: number }
+  ticket_medio: number
+  margem: { pct: number | null; custo_conhecido: number; observacao: string }
+  pipeline: { por_etapa: Record<string, { qtd: number; valor: number }>; valor_aberto: number }
+  crm: {
+    contatos_total: number
+    contatos_com_telefone: number
+    com_compra: number
+    sem_compra: number
+    rfm: Record<string, number>
+  }
+  quebras: {
+    por_status: Record<string, number>
+    por_vendedor: Record<string, { pedidos: number; valor: number }>
+    por_segmento: Record<string, number>
+    por_mes: Record<string, number>
+    por_loja: Record<string, number>
+    por_categoria: Record<string, { itens: number; valor: number }>
+  }
+  alertas: { tipo: string; nivel: string; texto: string }[]
+}
+
+function brl(v: number) {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+const SEG_LABEL: Record<string, string> = {
+  campeao: 'Campeão',
+  fiel: 'Fiel',
+  potencial: 'Potencial',
+  em_risco: 'Em risco',
+  hibernando: 'Hibernando',
+  perdido: 'Perdido',
+  novo: 'Novo (1 compra)',
+  sem_compra: 'Nunca comprou',
+  nao_calculado: 'Sem cálculo',
+}
+const SEG_COR: Record<string, string> = {
+  campeao: 'bg-emerald-100 text-emerald-800',
+  fiel: 'bg-emerald-50 text-emerald-700',
+  potencial: 'bg-sky-100 text-sky-800',
+  em_risco: 'bg-amber-100 text-amber-800',
+  hibernando: 'bg-orange-100 text-orange-800',
+  perdido: 'bg-rose-100 text-rose-800',
+  novo: 'bg-slate-100 text-slate-700',
+  sem_compra: 'bg-slate-100 text-slate-500',
+}
+
+function Kpi({
+  label,
+  valor,
+  detalhe,
+  variacao,
+  tom,
+}: {
+  label: string
+  valor: string
+  detalhe?: string
+  variacao?: number | null
+  tom?: 'bom' | 'ruim'
+}) {
+  return (
+    <div className="rounded-xl border bg-white p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <div className="mt-1 flex items-baseline gap-2">
+        <p
+          className={`text-2xl font-semibold ${
+            tom === 'bom' ? 'text-emerald-600' : tom === 'ruim' ? 'text-rose-600' : 'text-slate-900'
+          }`}
+        >
+          {valor}
+        </p>
+        {variacao !== undefined && variacao !== null ? (
+          <span
+            className={`flex items-center gap-0.5 text-xs font-medium ${
+              variacao >= 0 ? 'text-emerald-600' : 'text-rose-600'
+            }`}
+          >
+            {variacao >= 0 ? (
+              <ArrowUpRight className="h-3 w-3" />
+            ) : (
+              <ArrowDownRight className="h-3 w-3" />
+            )}
+            {Math.abs(variacao)}%
+          </span>
+        ) : null}
+      </div>
+      {detalhe ? <p className="mt-1 text-xs text-muted-foreground">{detalhe}</p> : null}
+    </div>
+  )
+}
 
 export default function Painel() {
   const { user } = useAuth()
-  const { items: deals, loading } = useList<Deal>('deals', { sort: '-created', expand: 'contact' })
-  const { items: contacts } = useList<Contact>('contacts', { sort: '-created' })
-  const { items: orders } = useList<Order>('orders', { sort: '-created', expand: 'contact' })
-  const { items: activities, reload: reloadActivities } = useList<Activity>('activities', {
-    sort: 'due',
-    expand: 'contact,deal',
-  })
-  const { items: afterSales } = useList<AfterSale>('after_sales', {
-    sort: '-created',
-    expand: 'contact',
-  })
-  const { items: goals } = useList<Goal>('goals', { sort: '-period' })
+  const [d, setD] = useState<Painel | null>(null)
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
 
-  const openDeals = deals.filter((d) => OPEN_STAGES.includes(d.stage || 'novo'))
-  const pipeline = openDeals.reduce((s, d) => s + (d.value || 0), 0)
-  const wonThisMonth = deals.filter((d) => d.stage === 'ganho' && isThisMonth(d.updated))
-  const wonValue = wonThisMonth.reduce((s, d) => s + (d.value || 0), 0)
-  const closed = deals.filter((d) => d.stage === 'ganho' || d.stage === 'perdido')
-  const conversion =
-    closed.length > 0
-      ? Math.round((deals.filter((d) => d.stage === 'ganho').length / closed.length) * 100)
-      : 0
-  const revenueMonth = orders
-    .filter((o) => o.status !== 'cancelado' && o.status !== 'rascunho')
-    .filter((o) => isThisMonth(o.placed_at || o.created))
-    .reduce((s, o) => s + Math.max(0, (o.total || 0) - (o.discount || 0)), 0)
-  const openAfterSales = afterSales.filter(
-    (a) => a.status === 'aberto' || a.status === 'em_analise',
-  )
-  const pending = activities.filter((a) => !a.done)
-  const today = pending.filter((a) => isToday(a.due))
-  const overdue = pending.filter((a) => isOverdue(a.due))
-
-  const currentGoal = goals.find((g) => g.period === monthInput())
-  const goalPct =
-    currentGoal && currentGoal.target_amount
-      ? Math.min(100, Math.round((revenueMonth / currentGoal.target_amount) * 100))
-      : 0
-
-  const funnel = useMemo(
-    () =>
-      STAGES.filter((s) => OPEN_STAGES.includes(s.value)).map((s) => ({
-        ...s,
-        count: deals.filter((d) => (d.stage || 'novo') === s.value).length,
-        value: deals
-          .filter((d) => (d.stage || 'novo') === s.value)
-          .reduce((sum, d) => sum + (d.value || 0), 0),
-      })),
-    [deals],
-  )
-  const maxFunnel = Math.max(1, ...funnel.map((f) => f.count))
-
-  async function completeActivity(a: Activity) {
+  async function carregar() {
+    setCarregando(true)
+    setErro('')
     try {
-      await pb.collection('activities').update(a.id, { done: true })
-      await reloadActivities()
-    } catch {
-      /* ignora */
+      const r = (await pb.send('/backend/v1/crm/painel', { method: 'GET' })) as Painel
+      setD(r)
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    } finally {
+      setCarregando(false)
     }
   }
+
+  useEffect(() => {
+    carregar()
+  }, [])
+
+  const meses = d ? Object.keys(d.quebras.por_mes).sort().slice(-6) : []
+  const maxMes = d ? Math.max(1, ...meses.map((m) => d.quebras.por_mes[m] || 0)) : 1
+  const vendedores = d
+    ? Object.entries(d.quebras.por_vendedor).sort((a, b) => b[1].valor - a[1].valor)
+    : []
+  const maxVend = vendedores.length ? Math.max(...vendedores.map((v) => v[1].valor)) : 1
+  const segmentos = d ? Object.entries(d.crm.rfm).sort((a, b) => b[1] - a[1]) : []
 
   return (
     <div className="space-y-6">
       <PageTitle
         title={`Olá, ${(user?.name || 'equipe').split(' ')[0]}`}
-        subtitle="Visão do funil, faturamento do mês e o que precisa de atenção hoje"
+        subtitle={
+          d
+            ? `Dados reais do CRM · referência ${d.mes_referencia} · atualizado ${new Date(
+                d.gerado_em,
+              ).toLocaleString('pt-BR')}`
+            : 'Carregando os números da loja'
+        }
+        action={{ label: 'Atualizar', onClick: carregar }}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="Faturamento no mês"
-          value={brl(revenueMonth)}
-          hint={
-            currentGoal
-              ? `Meta ${brl(currentGoal.target_amount)} · ${goalPct}%`
-              : 'Sem meta definida'
-          }
-          tone={currentGoal && goalPct >= 100 ? 'good' : undefined}
-        />
-        <KpiCard
-          label="Em negociação"
-          value={brl(pipeline)}
-          hint={`${openDeals.length} oportunidades abertas`}
-        />
-        <KpiCard
-          label="Ganhos no mês"
-          value={brl(wonValue)}
-          hint={`${wonThisMonth.length} vendas fechadas`}
-          tone="good"
-        />
-        <KpiCard
-          label="Conversão"
-          value={`${conversion}%`}
-          hint={`${closed.length} oportunidades encerradas`}
-          tone={conversion >= 50 ? 'good' : undefined}
-        />
-      </div>
+      {erro ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {erro}
+        </div>
+      ) : null}
+      {carregando && !d ? (
+        <div className="rounded-xl border bg-white p-6 text-sm text-muted-foreground">
+          Calculando a partir dos pedidos reais…
+        </div>
+      ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border bg-white p-5 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Funil por etapa
-            </h2>
-            <Link to="/funil" className="text-xs font-medium text-slate-600 hover:underline">
-              Abrir funil
-            </Link>
+      {d ? (
+        <>
+          {/* KPIs principais */}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi
+              label={`Faturamento ${d.mes_referencia}`}
+              valor={brl(d.faturamento.mes_atual)}
+              detalhe={`Mês anterior ${brl(d.faturamento.mes_anterior)}`}
+              variacao={d.faturamento.variacao_mes_pct}
+            />
+            <Kpi
+              label="Ticket médio"
+              valor={brl(d.ticket_medio)}
+              detalhe={`${d.pedidos.total} pedidos no histórico`}
+            />
+            <Kpi
+              label="Pedidos no mês"
+              valor={String(d.pedidos.mes_atual)}
+              detalhe={`${d.pedidos.cancelados} cancelados no total`}
+            />
+            <Kpi
+              label="Margem estimada"
+              valor={d.margem.pct !== null ? `${d.margem.pct}%` : '—'}
+              detalhe={
+                d.margem.pct !== null
+                  ? `${d.margem.custo_conhecido} itens com custo`
+                  : 'Falta importar itens dos pedidos'
+              }
+              tom={d.margem.pct !== null && d.margem.pct >= 30 ? 'bom' : undefined}
+            />
           </div>
-          <div className="mt-4 space-y-3">
-            {loading ? (
-              <p className="text-sm text-muted-foreground">Carregando…</p>
-            ) : (
-              funnel.map((f) => (
-                <div key={f.value}>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium">{f.label}</span>
-                    <span className="text-muted-foreground">
-                      {f.count} · {brl(f.value)}
+
+          {/* alertas */}
+          {d.alertas.length ? (
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                <AlertTriangle className="h-4 w-4" />
+                O que precisa de atenção
+              </h2>
+              <div className="mt-3 space-y-2">
+                {d.alertas.map((a, i) => (
+                  <div
+                    key={i}
+                    className={`flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${
+                      a.nivel === 'critico'
+                        ? 'bg-rose-50 text-rose-800'
+                        : a.nivel === 'atencao'
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <span className="mt-0.5">
+                      {a.nivel === 'critico' ? '🔴' : a.nivel === 'atencao' ? '🟡' : 'ℹ️'}
                     </span>
+                    <span>{a.texto}</span>
                   </div>
-                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-slate-900"
-                      style={{ width: `${Math.round((f.count / maxFunnel) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-xl border bg-white p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Precisa de atenção
-          </h2>
-          <div className="mt-4 space-y-3 text-sm">
-            <Link
-              to="/funil"
-              className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2"
-            >
-              <span>Tarefas para hoje</span>
-              <span className="font-semibold">{today.length}</span>
-            </Link>
-            <Link
-              to="/funil"
-              className="flex items-center justify-between rounded-lg bg-rose-50 px-3 py-2"
-            >
-              <span>Tarefas atrasadas</span>
-              <span className="font-semibold">{overdue.length}</span>
-            </Link>
-            <Link
-              to="/pos-venda"
-              className="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2"
-            >
-              <span>Trocas em aberto</span>
-              <span className="font-semibold">{openAfterSales.length}</span>
-            </Link>
-            <Link
-              to="/contatos"
-              className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2"
-            >
-              <span>Contatos na base</span>
-              <span className="font-semibold">{contacts.length}</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border bg-white">
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Próximas tarefas</h2>
-            <Link to="/funil" className="text-xs text-slate-600 hover:underline">
-              Ver funil
-            </Link>
-          </div>
-          {pending.length === 0 ? (
-            <div className="p-4">
-              <Empty>Nenhuma tarefa pendente. Tudo em dia.</Empty>
-            </div>
-          ) : (
-            pending.slice(0, 6).map((a) => (
-              <Row key={a.id}>
-                <input
-                  type="checkbox"
-                  checked={!!a.done}
-                  onChange={() => completeActivity(a)}
-                  className="h-4 w-4"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{a.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {labelOf(ACTIVITY_KIND, a.kind)}
-                    {a.expand?.contact?.name ? ` · ${a.expand.contact.name}` : ''}
-                  </p>
-                </div>
-                <span
-                  className={cn(
-                    'text-xs',
-                    isOverdue(a.due) ? 'font-medium text-rose-600' : 'text-muted-foreground',
-                  )}
-                >
-                  {fmtDate(a.due)}
-                </span>
-              </Row>
-            ))
-          )}
-        </div>
-
-        <div className="rounded-xl border bg-white">
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Pedidos recentes</h2>
-            <Link to="/pedidos" className="text-xs text-slate-600 hover:underline">
-              Ver todos
-            </Link>
-          </div>
-          {orders.length === 0 ? (
-            <div className="p-4">
-              <Empty>Nenhum pedido registrado ainda.</Empty>
-            </div>
-          ) : (
-            orders.slice(0, 6).map((o) => (
-              <Row key={o.id}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">{o.code || 'Pedido'}</p>
-                    <Pill
-                      label={labelOf(ORDER_STATUS, o.status)}
-                      className={chipOf(ORDER_STATUS, o.status)}
-                    />
-                  </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {o.expand?.contact?.name || 'Cliente'} · {fmtDate(o.placed_at)}
-                  </p>
-                </div>
-                <span className="font-semibold">{brl((o.total || 0) - (o.discount || 0))}</span>
-              </Row>
-            ))
-          )}
-        </div>
-      </div>
-
-      {openAfterSales.length > 0 ? (
-        <div className="rounded-xl border bg-white">
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Pós-venda em aberto</h2>
-            <Link to="/pos-venda" className="text-xs text-slate-600 hover:underline">
-              Ver pós-venda
-            </Link>
-          </div>
-          {openAfterSales.slice(0, 4).map((a) => (
-            <Row key={a.id}>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{a.reason || 'Registro de pós-venda'}</p>
-                <p className="text-xs text-muted-foreground">
-                  {a.expand?.contact?.name || 'Cliente'} · aberto em {fmtDate(a.opened_at)}
-                </p>
+                ))}
               </div>
-              <Pill
-                label={labelOf(AFTER_STATUS, a.status)}
-                className={chipOf(AFTER_STATUS, a.status)}
-              />
-            </Row>
-          ))}
-        </div>
+            </div>
+          ) : null}
+
+          {/* faturamento por mês */}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="rounded-xl border bg-white p-5 lg:col-span-2">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  <TrendingUp className="h-4 w-4" />
+                  Faturamento por mês
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  total {brl(d.faturamento.total_periodo)}
+                </span>
+              </div>
+              <div className="mt-4 space-y-2">
+                {meses.map((m) => {
+                  const v = d.quebras.por_mes[m] || 0
+                  return (
+                    <div key={m} className="flex items-center gap-3 text-xs">
+                      <span className="w-16 shrink-0 text-muted-foreground">
+                        {m.slice(5)}/{m.slice(2, 4)}
+                      </span>
+                      <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
+                        <div
+                          className="h-full rounded bg-slate-800"
+                          style={{ width: `${Math.max(2, (v / maxMes) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="w-24 shrink-0 text-right font-medium">{brl(v)}</span>
+                    </div>
+                  )
+                })}
+                {!meses.length ? (
+                  <p className="text-sm text-muted-foreground">Sem pedidos datados.</p>
+                ) : null}
+              </div>
+            </div>
+
+            {/* CRM / RFM */}
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                <Users className="h-4 w-4" />
+                Base de clientes
+              </h2>
+              <p className="mt-2 text-2xl font-semibold">{d.crm.contatos_total}</p>
+              <p className="text-xs text-muted-foreground">
+                {d.crm.contatos_com_telefone} com telefone · {d.crm.com_compra} já compraram
+              </p>
+              <div className="mt-3 space-y-1.5">
+                {segmentos.map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between text-xs">
+                    <Pill label={SEG_LABEL[k] || k} className={SEG_COR[k] || 'bg-slate-100'} />
+                    <span className="font-medium">{v}</span>
+                  </div>
+                ))}
+              </div>
+              <Link
+                to="/agenda"
+                className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white"
+              >
+                <CalendarCheck className="h-3 w-3" />
+                Abrir agenda do dia
+              </Link>
+            </div>
+          </div>
+
+          {/* vendedores + status */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Por vendedor
+              </h2>
+              <div className="mt-3 space-y-2">
+                {vendedores.map(([nome, dados]) => (
+                  <div key={nome}>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium">
+                        {nome === 'sem_vendedor' ? 'Sem vendedor' : nome}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {dados.pedidos} pedidos · {brl(dados.valor)}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-sky-600"
+                        style={{ width: `${Math.max(2, (dados.valor / maxVend) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+                {!vendedores.length ? (
+                  <p className="text-sm text-muted-foreground">Sem dados de vendedor.</p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                <ShoppingBag className="h-4 w-4" />
+                Situação dos pedidos
+              </h2>
+              <div className="mt-3 space-y-1.5 text-sm">
+                {Object.entries(d.quebras.por_status)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([st, qtd]) => (
+                    <div key={st} className="flex items-center justify-between">
+                      <span className="capitalize text-slate-600">{st}</span>
+                      <span className="font-medium">{qtd}</span>
+                    </div>
+                  ))}
+              </div>
+              <div className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+                Segmento:{' '}
+                {Object.entries(d.quebras.por_segmento)
+                  .map(([k, v]) => `${k} ${v}`)
+                  .join(' · ') || '—'}
+              </div>
+            </div>
+          </div>
+
+          {/* categoria */}
+          {Object.keys(d.quebras.por_categoria).length ? (
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Por categoria
+              </h2>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {Object.entries(d.quebras.por_categoria)
+                  .sort((a, b) => b[1].valor - a[1].valor)
+                  .map(([cat, dados]) => (
+                    <div key={cat} className="rounded-lg bg-slate-50 px-3 py-2">
+                      <p className="text-xs capitalize text-muted-foreground">{cat}</p>
+                      <p className="font-semibold">{brl(dados.valor)}</p>
+                      <p className="text-xs text-muted-foreground">{dados.itens} itens</p>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="font-medium">Margem e categoria ainda não aparecem</p>
+              <p className="mt-1 text-amber-800">
+                Falta importar os itens dos 336 pedidos do Tiny. São 336 leituras (~11 min). Depois
+                disso esta seção se enche sozinha.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={carregar} disabled={carregando}>
+              {carregando ? (
+                <RefreshCw className="h-4 w-4 animate-spin" />
+              ) : (
+                <Target className="h-4 w-4" />
+              )}
+              Recalcular
+            </Button>
+            <Link
+              to="/pedidos"
+              className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-slate-50"
+            >
+              Ver pedidos
+            </Link>
+            <Link
+              to="/agenda"
+              className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-slate-50"
+            >
+              Agenda do dia
+            </Link>
+          </div>
+        </>
       ) : null}
     </div>
   )
