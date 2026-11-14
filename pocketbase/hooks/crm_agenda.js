@@ -122,13 +122,21 @@ routerAdd('GET', '/backend/v1/crm/agenda', (e) => {
       segmentoMsg = 'hibernando'
       potencial = Math.round((total || ticketMedio) * 0.2 * 100) / 100
     }
-    // ---- 5. prospect com etiqueta de cliente ----
+    // ---- 5. prospect: NUNCA comprou, mas o sinal esta no NOME ----
+    // Ao testar com a base real (3.685 contatos), a agenda devolveu so 2 nomes:
+    // os contatos do WhatsApp nao trazem etiqueta, mas o dono os nomeia como
+    // "Cliente Fulano" ou "Fulano Allpremmy". Olhar apenas a etiqueta descartava
+    // 3.544 pessoas. O nome e o sinal mais confiavel nesta base.
     else if (
       qtd === 0 &&
-      (etiquetas.indexOf('cliente') >= 0 || etiquetas.indexOf('allpremmy') >= 0)
+      (nomeL.indexOf('cliente') >= 0 ||
+        nomeL.indexOf('allpremmy') >= 0 ||
+        nomeL.indexOf('all premmy') >= 0 ||
+        etiquetas.indexOf('cliente') >= 0 ||
+        etiquetas.indexOf('allpremmy') >= 0)
     ) {
       prioridade = 40
-      motivo = 'Contato de cliente no WhatsApp, nunca comprou no CRM'
+      motivo = 'Cliente na agenda do WhatsApp, ainda sem compra registrada'
       segmentoMsg = 'prospect'
       potencial = Math.round(ticketMedio * 0.5 * 100) / 100
     }
