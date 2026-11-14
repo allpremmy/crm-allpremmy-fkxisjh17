@@ -270,6 +270,29 @@ export const CONTACT_KIND = [
   { value: 'loja_revenda', label: 'Loja / revenda' },
 ]
 
+// Rótulo de relacionamento da base (Onda 1, 14/11/2026).
+// "sem_nome" = falou com a loja no WhatsApp e nunca informou o nome
+// (o dono pediu: são contatos importantes, entram na recuperação).
+// "sistema" = registro genérico do ERP, tipo "Consumidor Final": não é pessoa.
+export const CONTACT_TIPO = [
+  { value: 'cliente', label: 'Cliente', chip: 'bg-emerald-100 text-emerald-700' },
+  { value: 'fornecedor', label: 'Fornecedor', chip: 'bg-slate-100 text-slate-600' },
+  { value: 'sem_nome', label: 'Sem nome', chip: 'bg-amber-100 text-amber-800' },
+  { value: 'indefinido', label: 'Indefinido', chip: 'bg-sky-100 text-sky-700' },
+  { value: 'sistema', label: 'Balcão / sistema', chip: 'bg-slate-100 text-slate-400' },
+]
+
+export const RFM_SEGMENTS = [
+  { value: 'campeao', label: 'Campeão', chip: 'bg-emerald-100 text-emerald-700' },
+  { value: 'fiel', label: 'Fiel', chip: 'bg-emerald-50 text-emerald-700' },
+  { value: 'potencial', label: 'Potencial', chip: 'bg-sky-100 text-sky-700' },
+  { value: 'novo', label: 'Novo', chip: 'bg-indigo-100 text-indigo-700' },
+  { value: 'em_risco', label: 'Em risco', chip: 'bg-amber-100 text-amber-800' },
+  { value: 'hibernando', label: 'Hibernando', chip: 'bg-orange-100 text-orange-800' },
+  { value: 'perdido', label: 'Perdido', chip: 'bg-rose-100 text-rose-700' },
+  { value: 'sem_compra', label: 'Sem compra', chip: 'bg-slate-100 text-slate-600' },
+]
+
 export const ACTIVITY_KIND = [
   { value: 'ligacao', label: 'Ligação' },
   { value: 'whatsapp', label: 'WhatsApp' },

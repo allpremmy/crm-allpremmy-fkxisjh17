@@ -33,6 +33,7 @@ import ContasTiny from './pages/ContasTiny'
 import AppPublicacao from './pages/AppPublicacao'
 import FinanceiroConfig from './pages/FinanceiroConfig'
 import FinanceiroRecebiveis from './pages/FinanceiroRecebiveis'
+import BaseClientes from './pages/BaseClientes'
 import { AuthProvider, useAuth } from './lib/auth'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
@@ -91,6 +92,7 @@ const App = () => (
             <Route path="/conversas" element={<Conversas />} />
             <Route path="/contatos" element={<Contatos />} />
             <Route path="/contatos/importar" element={<ImportarContatos />} />
+            <Route path="/base-clientes" element={<BaseClientes />} />
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/financeiro/configuracoes" element={<FinanceiroConfig />} />
             <Route path="/financeiro/recebiveis" element={<FinanceiroRecebiveis />} />

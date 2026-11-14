@@ -37,6 +37,7 @@ const NAV: NavItem[] = [
   { to: '/funil', label: 'Funil', icon: Columns3 },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
   { to: '/conversas', label: 'Conversas', icon: MessageCircle },
+  { to: '/base-clientes', label: 'Base de clientes', icon: Users, adminOnly: true },
   { to: '/contatos', label: 'Contatos', icon: Users },
   { to: '/contatos/importar', label: 'Importar contatos', icon: Upload },
   { to: '/pedidos', label: 'Pedidos', icon: Receipt },
