@@ -90,7 +90,12 @@ routerAdd('POST', '/backend/v1/tiny/ficha-produto', (e) => {
         continue
       }
       if (todosPerfumes) {
-        if (r.getBool('no_app')) alvos.push(r)
+        if (!r.getBool('no_app')) continue
+        // pula quem JA tem ficha: sem isso a rota reprocessa sempre os
+        // mesmos e nunca avanca (o limite de 25 por execucao nao deixa)
+        const jaTem = String(r.getString('notes') || '').trim().length >= 180
+        if (jaTem && !body.forcar) continue
+        alvos.push(r)
       }
     }
   } catch (_) {}
