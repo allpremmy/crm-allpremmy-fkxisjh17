@@ -45,6 +45,7 @@ const NAV: NavItem[] = [
   { to: '/pos-venda', label: 'Pós-venda', icon: RotateCcw },
   { to: '/recuperacao', label: 'Recuperação', icon: Undo2 },
   { to: '/catalogo', label: 'Catálogo', icon: Package },
+  { to: '/publicar-app', label: 'Publicar no app', icon: Upload, adminOnly: true },
   { to: '/metas', label: 'Metas', icon: Target },
   { to: '/revendedores', label: 'Revendedores', icon: Store, adminOnly: true },
   { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
