@@ -32,6 +32,58 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   if (!Array.isArray(items) || items.length === 0) throw new BadRequestError('O pedido esta vazio.')
   if (items.length > 50) throw new BadRequestError('Pedido acima do limite de 50 itens.')
 
+  // ---- entrega: retirada na loja x entrega no endereco ----
+  // A Fase 1 (14/11/2026) acrescentou o frete calculado no servidor. O app
+  // manda apenas o CEP e a escolha; o VALOR do frete NUNCA vem do aparelho.
+  const delivery = body.delivery || {}
+  const entregaTipo = String(delivery.tipo || 'entrega') === 'retirada' ? 'retirada' : 'entrega'
+  const cepDig = String(delivery.cep || '').replace(/\D/g, '')
+  let freteValor = 0
+  let fretePrazo = 0
+  let freteServico = ''
+  let lojaRetirada = null
+
+  if (entregaTipo === 'retirada') {
+    const lojaId = String(delivery.store_id || '')
+    if (!lojaId) throw new BadRequestError('Escolha a loja de retirada.')
+    try {
+      lojaRetirada = $app.findRecordById('store_units', lojaId)
+    } catch (_) {
+      throw new BadRequestError('Loja de retirada indisponivel.')
+    }
+    if (!lojaRetirada.getBool('retirada') || !lojaRetirada.getBool('ativa')) {
+      throw new BadRequestError('Esta loja nao esta aceitando retirada.')
+    }
+    freteServico = 'Retirar na loja'
+    fretePrazo = 1
+  } else {
+    if (cepDig.length !== 8) throw new BadRequestError('Informe um CEP valido para a entrega.')
+    // recalcula a faixa aqui, igual ao endpoint /app/frete
+    const zonas = $app.findRecordsByFilter('shipping_zones', 'ativa = true', 'ordem', 50, 0)
+    let escolhida = null
+    let melhorPrefixo = -1
+    for (let i = 0; i < zonas.length; i++) {
+      if (zonas[i].getBool('retirada_loja')) continue
+      const prefixo = String(zonas[i].getString('cep_prefixo') || '')
+      if (prefixo && cepDig.indexOf(prefixo) === 0 && prefixo.length > melhorPrefixo) {
+        escolhida = zonas[i]
+        melhorPrefixo = prefixo.length
+      }
+    }
+    if (!escolhida) {
+      for (let i = zonas.length - 1; i >= 0; i--) {
+        if (!zonas[i].getBool('retirada_loja')) {
+          escolhida = zonas[i]
+          break
+        }
+      }
+    }
+    if (!escolhida) throw new BadRequestError('Nao entregamos nesse CEP. Escolha retirar na loja.')
+    freteValor = escolhida.getFloat('valor') || 0
+    fretePrazo = escolhida.getInt('prazo_dias') || 5
+    freteServico = escolhida.getString('nome')
+  }
+
   // metodos aceitos: pix | credito | whatsapp
   // 'whatsapp' = o cliente fecha o pedido aqui e conclui o atendimento
   // conversando no WhatsApp da loja com o numero do pedido em maos.
@@ -103,6 +155,11 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (i === 0) firstSegment = p.getString('segment') || 'vestuario'
   }
 
+  // frete entra no total (o cliente paga o total com frete; a receita do
+  // produto continua separada em order_items)
+  const freteCents = Math.round(freteValor * 100)
+  totalCents += freteCents
+
   const segmento = tier === 'revendedor' ? 'atacado' : 'varejo'
 
   // ---- contato: reusa pelo telefone, senao cria ----
@@ -162,6 +219,36 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('discount', 0)
   order.set('placed_at', new DateTime().string())
   order.set('parcelas', installments)
+  // ---- entrega e rastreio (Fase 1) ----
+  order.set('entrega_tipo', entregaTipo)
+  order.set('frete_valor', freteValor)
+  order.set('frete_prazo', fretePrazo)
+  order.set('frete_servico', freteServico)
+  if (cepDig) order.set('cep', cepDig)
+  if (entregaTipo === 'retirada' && lojaRetirada) {
+    order.set('store_unit', lojaRetirada.id)
+    order.set(
+      'endereco',
+      (lojaRetirada.getString('nome') + ' — ' + lojaRetirada.getString('endereco')).slice(0, 300),
+    )
+  } else {
+    const partes = [
+      delivery.street,
+      delivery.number,
+      delivery.complement,
+      delivery.bairro,
+      delivery.city,
+      delivery.state,
+    ]
+      .filter(function (v) {
+        return v && String(v).trim()
+      })
+      .join(', ')
+      .slice(0, 300)
+    if (partes) order.set('endereco', partes)
+  }
+  order.set('etapa_entrega', 'recebido')
+  order.set('etapa_atualizada_em', new DateTime().string())
   // status_financeiro aceita apenas: pendente | gerado | cancelado.
   // O "a combinar" fica no campo forma_pagamento + canal_fechamento.
   order.set('status_financeiro', 'pendente')
@@ -199,6 +286,22 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (userRec) oi.set('owner', userRec.id)
     $app.save(oi)
   }
+
+  // ---- primeira etapa do rastreio ----
+  try {
+    const histCol = $app.findCollectionByNameOrId('order_tracking')
+    const h = new Record(histCol)
+    h.set('pedido', order.id)
+    h.set('etapa', 'recebido')
+    h.set(
+      'descricao',
+      entregaTipo === 'retirada'
+        ? 'Pedido recebido. Vamos separar sua peça e avisar quando estiver pronta para retirada.'
+        : 'Pedido recebido. Vamos separar sua peça.',
+    )
+    if (userRec) h.set('owner', userRec.id)
+    $app.save(h)
+  } catch (_) {}
 
   // ---- link do WhatsApp com o numero do pedido ja na mensagem ----
   // O numero da loja pode ser trocado sem mexer no codigo: basta salvar
@@ -248,6 +351,14 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     installments: installments,
     whatsapp_url: whatsappUrl,
     whatsapp_numero: storePhone,
+    entrega: {
+      tipo: entregaTipo,
+      frete_valor: freteValor,
+      frete_prazo: fretePrazo,
+      servico: freteServico,
+      loja: lojaRetirada ? lojaRetirada.getString('nome') : null,
+    },
+    rastreio_url: '/backend/v1/app/pedidos/' + code,
     payment: {
       method: method,
       status: pagamentoStatus,
