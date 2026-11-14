@@ -235,6 +235,12 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
           r.set('valor_recebido', o.getFloat('total') || 0)
         }
         r.set('origem', 'pedido')
+        // tiny_id em receivables tem INDICE UNIQUE (migracao 0020). Como o
+        // titulo nasce do pedido, uso o id do pedido no Tiny como chave —
+        // unico de verdade e rastreavel ate o pedido de origem.
+        const tidPedido = o.getString('tiny_id')
+        if (tidPedido) r.set('tiny_id', 'ped-' + tidPedido)
+        r.set('origem_dado', 'tiny')
         $app.save(r)
         existentes[o.id] = r
         criados++
