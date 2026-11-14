@@ -77,6 +77,39 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
       }
     }
 
+    // ---- categorias compradas por contato ----
+    // A campanha "novidade por categoria" depende disto. Cruza order_items
+    // com o produto para saber em que categoria o cliente comprou.
+    const catPorContato = {}
+    try {
+      const itens = $app.findRecordsByFilter('order_items', '', '', 30000, 0)
+      const cacheCat = {}
+      const pedidoDe = {}
+      for (let i = 0; i < pedidos.length; i++) {
+        pedidoDe[pedidos[i].id] = pedidos[i].getString('contact')
+      }
+      for (let i = 0; i < itens.length; i++) {
+        const it = itens[i]
+        const oid = it.getString('order')
+        const cid = pedidoDe[oid]
+        if (!cid) continue
+        const pid = it.getString('product')
+        if (!pid) continue
+        if (!(pid in cacheCat)) {
+          try {
+            cacheCat[pid] = $app.findRecordById('products', pid).getString('category') || 'outro'
+          } catch (_) {
+            cacheCat[pid] = 'outro'
+          }
+        }
+        const cat = cacheCat[pid]
+        if (cat === 'outro') continue
+        if (!catPorContato[cid]) catPorContato[cid] = {}
+        catPorContato[cid][cat] = true
+        if (cat === 'perfume') catPorContato[cid].__perfume = true
+      }
+    } catch (_) {}
+
     // arrays para os quintis
     const valoresR = []
     const valoresF = []
@@ -186,6 +219,15 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
         else if (R <= 1) seg = 'perdido'
         c.set('rfm_segmento', seg)
         segmentos[seg] = (segmentos[seg] || 0) + 1
+
+        // categorias que ele comprou (para campanha de novidade)
+        const cats = catPorContato[c.id]
+        if (cats) {
+          const lista = []
+          for (const kk in cats) if (kk !== '__perfume') lista.push(kk)
+          c.set('categorias_compradas', lista.join(',').slice(0, 500))
+          if (cats.__perfume) c.set('comprou_perfume', true)
+        }
 
         c.set('rfm_atualizado_em', new DateTime().string())
         $app.save(c)
