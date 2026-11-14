@@ -2,9 +2,6 @@
 // Ficam numa coleção simples com leitura pública, servidos por /backend/v1/app/logo.
 migrate(
   (app) => {
-    const existing = app.findCollections().filter((c) => c.name === 'site_assets')
-    if (existing.length) return
-
     const collection = new Collection({
       name: 'site_assets',
       type: 'base',
