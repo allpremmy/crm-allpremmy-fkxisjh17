@@ -31,6 +31,8 @@ routerAdd('GET', '/backend/v1/app/produtos/{id}', (e) => {
     throw new NotFoundError('Produto nao encontrado.')
   }
   if (!r.getBool('active')) throw new NotFoundError('Produto indisponivel.')
+  // TRAVA: produto nao publicado nao existe para quem esta no app
+  if (!r.getBool('no_app')) throw new NotFoundError('Produto indisponivel.')
 
   // ---------------- extrai tamanho e cor do nome ----------------
   const LETRAS = 'PP|P|M|G|GG|G1|G2|G3|XGG|EG|EXG|GGG|UNICO'

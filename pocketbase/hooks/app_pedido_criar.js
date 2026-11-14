@@ -71,6 +71,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       throw new BadRequestError('Produto indisponivel no catalogo.')
     }
     if (!p.getBool('active')) throw new BadRequestError('Produto fora de linha.')
+    // TRAVA: so vende o que esta publicado no app
+    if (!p.getBool('no_app')) throw new BadRequestError('Produto indisponivel no app.')
     if (p.getFloat('stock') < qtys[i]) {
       throw new BadRequestError('Estoque insuficiente para ' + p.getString('name') + '.')
     }

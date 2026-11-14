@@ -38,14 +38,24 @@ routerAdd('GET', '/backend/v1/app/produtos', (e) => {
   if (perPage < 1) perPage = 24
   if (perPage > 60) perPage = 60
 
-  const parts = ['active = true']
-  if (category) parts.push('category = "' + category + '"')
-  if (search) parts.push('name ~ "' + search + '"')
-  const filter = parts.join(' && ')
-
+  // TRAVA DE PUBLICACAO (autorizada pelo dono em 14/11/2026):
+  // so aparece no app o produto que o administrador publicou (no_app = true).
+  // O catalogo inteiro do Tiny continua no CRM, mas nao vai para a loja sem
+  // aprovacao. Filtramos em memoria porque neste backend filtro com literal
+  // de string falha ("could not convert ... to dbx.Expression").
   let records = []
   try {
-    records = $app.findRecordsByFilter('products', filter, '-stock,name', 0, 0)
+    const todos = $app.findRecordsByFilter('products', '', '-stock,name', 5000, 0)
+    for (let i = 0; i < todos.length; i++) {
+      const r = todos[i]
+      if (!r.getBool('active')) continue
+      if (!r.getBool('no_app')) continue // <-- a trava
+      const cat = r.getString('category')
+      const nome = r.getString('name')
+      if (category && cat !== category) continue
+      if (search && nome.toLowerCase().indexOf(search.toLowerCase()) < 0) continue
+      records.push(r)
+    }
   } catch (err) {
     throw new InternalServerError('Não foi possível ler o catálogo agora.')
   }
