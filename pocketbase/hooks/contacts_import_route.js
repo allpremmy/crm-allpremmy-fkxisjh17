@@ -33,20 +33,48 @@ routerAdd(
       return d
     }
 
+    // ---- índice de deduplicação ----
+    // Aprendizado da base real (14/11/2026): a agenda do celular traz o MESMO
+    // número em duas grafias — com e sem o nono dígito (formato pré-2016).
+    // Ex.: "Adriana Cunhada" (8587991778) e "Adriana" (85987991778) são a
+    // mesma pessoa. Comparar só o texto do telefone criava duplicata todo dia.
+    // Aqui o índice guarda a forma canônica: só DDD + número, sem o 55, e o
+    // celular sempre com o nono dígito.
+    function canonico(v) {
+      let d = onlyDigits(v)
+      if (d.indexOf('55') === 0 && d.length >= 12) d = d.slice(2)
+      if (d.length === 10) {
+        // fixo (8 dígitos) x celular antigo (8 dígitos): só assume celular
+        // quando o primeiro dígito do número é 6-9 depois do DDD
+        if (d.charAt(2) === '9') return d
+        if (d.charAt(2) === '8' || d.charAt(2) === '7' || d.charAt(2) === '6') {
+          return d.slice(0, 2) + '9' + d.slice(2)
+        }
+        return d
+      }
+      if (d.length === 11) return d
+      return d
+    }
+
     const existing = $app.findRecordsByFilter('contacts', '', '', 0, 0)
     const byPhone = {}
     const byNameOnly = {}
+    const byNamePhone = {}
     for (let i = 0; i < existing.length; i++) {
       const rec = existing[i]
-      const p = onlyDigits(rec.getString('phone'))
+      const p = onlyDigits(rec.getString('phone_digits') || rec.getString('phone'))
+      const nomeChave = String(rec.getString('name') || '')
+        .trim()
+        .toLowerCase()
       if (p) {
         byPhone[p] = rec
+        byPhone[canonico(p)] = rec
         // também indexa sem o 55 inicial, para casar com números vindos do WhatsApp
         if (p.indexOf('55') === 0 && p.length > 11) byPhone[p.slice(2)] = rec
         else if (p.length >= 10) byPhone['55' + p] = rec
+        if (nomeChave) byNamePhone[nomeChave + '|' + canonico(p)] = rec
       } else {
-        const n = rec.getString('name').trim().toLowerCase()
-        if (n) byNameOnly[n] = rec
+        if (nomeChave) byNameOnly[nomeChave] = rec
       }
     }
 
@@ -69,7 +97,17 @@ routerAdd(
         continue
       }
       try {
-        let rec = hasPhone ? byPhone[phone] : byNameOnly[name.toLowerCase()]
+        // procura o mesmo número em qualquer grafia antes de criar
+        let rec = null
+        if (hasPhone) {
+          rec = byPhone[phone] || byPhone[canonico(phone)]
+        }
+        // segundo teste: mesmo nome E mesmo telefone canônico
+        if (!rec && hasPhone && name) {
+          const k = name.trim().toLowerCase() + '|' + canonico(phone)
+          if (byNamePhone[k]) rec = byNamePhone[k]
+        }
+        if (!rec && !hasPhone) rec = byNameOnly[name.toLowerCase()]
         if (rec) {
           let changed = false
           if (name && (!rec.getString('name') || rec.getString('name').length < 3)) {
@@ -99,7 +137,7 @@ routerAdd(
           rec.set('phone_digits', phone)
         }
         rec.set('source', 'whatsapp')
-        rec.set('kind', 'pessoa_fisica')
+        rec.set('kind', row.kind === 'loja_revenda' ? 'loja_revenda' : 'pessoa_fisica')
         rec.set('owner', owner)
         if (row.labels) rec.set('whatsapp_labels', String(row.labels).slice(0, 200))
         if (row.city) rec.set('city', String(row.city).slice(0, 80))
