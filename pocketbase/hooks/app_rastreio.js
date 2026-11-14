@@ -63,7 +63,27 @@ routerAdd('GET', '/backend/v1/app/pedidos/{code}', (e) => {
         codigo: hist[i].getString('codigo_rastreio'),
       })
     }
-  } catch (_) {}
+  } catch (err) {
+    $app
+      .logger()
+      .warn(
+        'rastreio historico falhou',
+        'pedido',
+        pedido.id,
+        'err',
+        String(err && err.message ? err.message : err),
+      )
+  }
+
+  // garante pelo menos a etapa atual, mesmo sem histórico gravado
+  if (etapas.length === 0) {
+    etapas.push({
+      etapa: pedido.getString('etapa_entrega') || 'recebido',
+      descricao: 'Pedido registrado.',
+      em: pedido.getString('etapa_atualizada_em') || pedido.getString('created'),
+      codigo: pedido.getString('codigo_rastreio') || '',
+    })
+  }
 
   // itens
   const itens = []
