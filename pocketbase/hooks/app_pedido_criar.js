@@ -42,6 +42,10 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   let fretePrazo = 0
   let freteServico = ''
   let lojaRetirada = null
+  // rastro de qual provedor calculou o frete (auditoria e conciliação)
+  let order_provedor_frete = 'tabela'
+  let order_servico_id = ''
+  let order_transportadora = ''
 
   if (entregaTipo === 'retirada') {
     const lojaId = String(delivery.store_id || '')
@@ -58,30 +62,260 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     fretePrazo = 1
   } else {
     if (cepDig.length !== 8) throw new BadRequestError('Informe um CEP valido para a entrega.')
-    // recalcula a faixa aqui, igual ao endpoint /app/frete
-    const zonas = $app.findRecordsByFilter('shipping_zones', 'ativa = true', 'ordem', 50, 0)
-    let escolhida = null
-    let melhorPrefixo = -1
-    for (let i = 0; i < zonas.length; i++) {
-      if (zonas[i].getBool('retirada_loja')) continue
-      const prefixo = String(zonas[i].getString('cep_prefixo') || '')
-      if (prefixo && cepDig.indexOf(prefixo) === 0 && prefixo.length > melhorPrefixo) {
-        escolhida = zonas[i]
-        melhorPrefixo = prefixo.length
+
+    // ---- frete: MESMA ORDEM DO ENDPOINT /app/frete ----
+    // 1) provedor configurado (SuperFrete / Melhor Envio)
+    // 2) tabela de faixas como reserva
+    // CORRIGIDO (14/11/2026): antes o pedido recalculava só pela tabela e
+    // ignorava o provedor — o cliente via R$ 13,92 na tela e o pedido gravava
+    // R$ 12,00. Agora o pedido cota no provedor igual a vitrine.
+    let cfgFrete = null
+    try {
+      cfgFrete = $app.findFirstRecordByFilter('shipping_settings', 'id != ""', {})
+    } catch (_) {}
+    const provedorCfg = cfgFrete ? cfgFrete.getString('provedor') || 'tabela' : 'tabela'
+    const freteAtivo = cfgFrete ? cfgFrete.getBool('ativo') : true
+    const tokenFrete = cfgFrete ? cfgFrete.getString('token') : ''
+    const cepOrigem = cfgFrete
+      ? String(cfgFrete.getString('cep_origem') || '').replace(/\D/g, '')
+      : ''
+    const userAgentFrete = cfgFrete
+      ? cfgFrete.getString('user_agent') || 'AllPremmyCRM/1.0 (contato@allpremmy.com.br)'
+      : 'AllPremmyCRM/1.0'
+    const sandboxFrete = cfgFrete ? cfgFrete.getBool('sandbox') : false
+    const margemFrete = cfgFrete ? cfgFrete.getFloat('margem_pct') || 0 : 0
+    const somarMargemFrete = cfgFrete ? cfgFrete.getBool('somar_margem') : false
+    const gratisAcimaFrete = cfgFrete ? cfgFrete.getFloat('frete_gratis_acima') || 0 : 0
+
+    // peso e medidas a partir dos itens
+    let pesoF = cfgFrete ? cfgFrete.getFloat('peso_padrao') || 0.3 : 0.3
+    let altF = cfgFrete ? cfgFrete.getFloat('altura_padrao') || 6 : 6
+    let largF = cfgFrete ? cfgFrete.getFloat('largura_padrao') || 24 : 24
+    let compF = cfgFrete ? cfgFrete.getFloat('comprimento_padrao') || 30 : 30
+    let pesoSoma = 0
+    let maiorAlt = 0
+    let maiorLarg = 0
+    let maiorComp = 0
+    for (let i = 0; i < ids.length; i++) {
+      try {
+        const pp = $app.findRecordById('products', ids[i])
+        const pw = pp.getFloat('peso_kg') || 0
+        pesoSoma += (pw > 0 ? pw : 0.3) * qtys[i]
+        const ph = pp.getFloat('altura_cm') || 0
+        const pl = pp.getFloat('largura_cm') || 0
+        const pc = pp.getFloat('comprimento_cm') || 0
+        if (ph > maiorAlt) maiorAlt = ph
+        if (pl > maiorLarg) maiorLarg = pl
+        if (pc > maiorComp) maiorComp = pc
+      } catch (_) {
+        pesoSoma += 0.3 * qtys[i]
       }
     }
-    if (!escolhida) {
-      for (let i = zonas.length - 1; i >= 0; i--) {
-        if (!zonas[i].getBool('retirada_loja')) {
-          escolhida = zonas[i]
-          break
+    if (pesoSoma > 0) pesoF = Math.round(pesoSoma * 1000) / 1000
+    if (maiorAlt > 0) altF = maiorAlt
+    if (maiorLarg > 0) largF = maiorLarg
+    if (maiorComp > 0) compF = maiorComp
+    if (pesoF < 0.1) pesoF = 0.1
+    if (altF < 2) altF = 2
+    if (largF < 11) largF = 11
+    if (compF < 16) compF = 16
+    const somaDim = altF + largF + compF
+    if (somaDim > 200) {
+      const fx = 200 / somaDim
+      altF = Math.floor(altF * fx)
+      largF = Math.floor(largF * fx)
+      compF = Math.floor(compF * fx)
+    }
+    // valor aproximado dos itens (para seguro): usa o preço de varejo
+    let valorItens = 0
+    for (let i = 0; i < ids.length; i++) {
+      try {
+        valorItens += $app.findRecordById('products', ids[i]).getFloat('price') * qtys[i]
+      } catch (_) {}
+    }
+    if (valorItens <= 0) valorItens = 1
+
+    let achouProvedor = false
+    const servicoPedido = String(delivery.servico || '')
+
+    if (freteAtivo && provedorCfg === 'superfrete' && tokenFrete && cepOrigem) {
+      const base = sandboxFrete ? 'https://sandbox.superfrete.com' : 'https://api.superfrete.com'
+      const res = $http.send({
+        url: base + '/api/v0/calculator',
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + tokenFrete,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'User-Agent': userAgentFrete,
+        },
+        body: JSON.stringify({
+          from: { postal_code: cepOrigem },
+          to: { postal_code: cepDig },
+          services: '1,2,17,3,4,31',
+          options: { own_delivery: false, non_commercial: true, insurance_value: valorItens },
+          package: { height: altF, width: largF, length: compF, weight: pesoF },
+        }),
+        timeout: 25,
+      })
+      let data = res.json
+      if (!data) {
+        try {
+          data = JSON.parse(new TextDecoder('utf-8').decode(res.body))
+        } catch (_) {
+          data = null
+        }
+      }
+      if (res.statusCode === 200 && Array.isArray(data)) {
+        // usa o serviço que o cliente escolheu; se não veio, o mais barato
+        let escolhido = null
+        for (let i = 0; i < data.length; i++) {
+          const s = data[i]
+          if (s.error) continue
+          const preco = parseFloat(s.price)
+          if (!(preco > 0)) continue
+          if (servicoPedido && String(s.name) === servicoPedido) {
+            escolhido = s
+            break
+          }
+          if (!escolhido || preco < parseFloat(escolhido.price)) escolhido = s
+        }
+        if (escolhido) {
+          freteValor = parseFloat(escolhido.price)
+          fretePrazo = parseInt(escolhido.delivery_time, 10) || 5
+          freteServico = String(escolhido.name || '')
+          achouProvedor = true
+          try {
+            order_provedor_frete = 'superfrete'
+            order_servico_id = String(escolhido.id || '')
+            order_transportadora = String(
+              escolhido.company && escolhido.company.name ? escolhido.company.name : '',
+            )
+          } catch (_) {}
         }
       }
     }
-    if (!escolhida) throw new BadRequestError('Nao entregamos nesse CEP. Escolha retirar na loja.')
-    freteValor = escolhida.getFloat('valor') || 0
-    fretePrazo = escolhida.getInt('prazo_dias') || 5
-    freteServico = escolhida.getString('nome')
+
+    if (freteAtivo && provedorCfg === 'melhor_envio' && tokenFrete && cepOrigem && !achouProvedor) {
+      const base = sandboxFrete
+        ? 'https://sandbox.melhorenvio.com.br'
+        : 'https://melhorenvio.com.br'
+      const res = $http.send({
+        url: base + '/api/v2/me/shipment/calculate',
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + tokenFrete,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'User-Agent': userAgentFrete,
+        },
+        body: JSON.stringify({
+          from: { postal_code: cepOrigem },
+          to: { postal_code: cepDig },
+          products: [
+            {
+              id: 'carrinho',
+              width: largF,
+              height: altF,
+              length: compF,
+              weight: pesoF,
+              insurance_value: valorItens,
+              quantity: 1,
+            },
+          ],
+          options: { receipt: false, own_delivery: false },
+        }),
+        timeout: 25,
+      })
+      let data = res.json
+      if (!data) {
+        try {
+          data = JSON.parse(new TextDecoder('utf-8').decode(res.body))
+        } catch (_) {
+          data = null
+        }
+      }
+      if (res.statusCode === 200 && Array.isArray(data)) {
+        let escolhido = null
+        for (let i = 0; i < data.length; i++) {
+          const s = data[i]
+          if (s.error) continue
+          const preco = parseFloat(s.custom_price || s.price)
+          if (!(preco > 0)) continue
+          if (servicoPedido && String(s.name) === servicoPedido) {
+            escolhido = s
+            break
+          }
+          if (!escolhido || preco < parseFloat(escolhido.custom_price || escolhido.price))
+            escolhido = s
+        }
+        if (escolhido) {
+          freteValor = parseFloat(escolhido.custom_price || escolhido.price)
+          fretePrazo = parseInt(escolhido.custom_delivery_time || escolhido.delivery_time, 10) || 5
+          freteServico = String(escolhido.name || '')
+          achouProvedor = true
+          try {
+            order_provedor_frete = 'melhor_envio'
+            order_servico_id = String(escolhido.id || '')
+            order_transportadora = String(
+              escolhido.company && escolhido.company.name ? escolhido.company.name : '',
+            )
+          } catch (_) {}
+        }
+      }
+    }
+
+    // ---- reserva: tabela de faixas ----
+    if (!achouProvedor) {
+      const zonas = $app.findRecordsByFilter('shipping_zones', 'ativa = true', 'ordem', 50, 0)
+      let escolhida = null
+      let melhorPrefixo = -1
+      for (let i = 0; i < zonas.length; i++) {
+        if (zonas[i].getBool('retirada_loja')) continue
+        const prefixo = String(zonas[i].getString('cep_prefixo') || '')
+        if (prefixo && cepDig.indexOf(prefixo) === 0 && prefixo.length > melhorPrefixo) {
+          escolhida = zonas[i]
+          melhorPrefixo = prefixo.length
+        }
+      }
+      if (!escolhida) {
+        for (let i = zonas.length - 1; i >= 0; i--) {
+          if (!zonas[i].getBool('retirada_loja')) {
+            escolhida = zonas[i]
+            break
+          }
+        }
+      }
+      if (!escolhida)
+        throw new BadRequestError('Nao entregamos nesse CEP. Escolha retirar na loja.')
+      freteValor = escolhida.getFloat('valor') || 0
+      fretePrazo = escolhida.getInt('prazo_dias') || 5
+      freteServico = escolhida.getString('nome')
+    }
+
+    // margem e frete gratis, iguais a vitrine
+    if (somarMargemFrete && margemFrete > 0) {
+      freteValor = Math.round(freteValor * (1 + margemFrete / 100) * 100) / 100
+    }
+    if (gratisAcimaFrete > 0) {
+      let somaProdutos = 0
+      for (let i = 0; i < ids.length; i++) {
+        try {
+          const pp = $app.findRecordById('products', ids[i])
+          let c = Math.round(pp.getFloat('price') * 100)
+          if (tier === 'revendedor') {
+            c = Math.round((c * 65) / 100)
+            const cc = Math.round(pp.getFloat('cost') * 100)
+            if (cc > 0) {
+              const piso = Math.ceil(cc / 0.8)
+              if (c < piso) c = piso
+            }
+          }
+          somaProdutos += c * qtys[i]
+        } catch (_) {}
+      }
+      if (somaProdutos / 100 >= gratisAcimaFrete) freteValor = 0
+    }
   }
 
   // metodos aceitos: pix | credito | whatsapp
@@ -224,6 +458,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('frete_valor', freteValor)
   order.set('frete_prazo', fretePrazo)
   order.set('frete_servico', freteServico)
+  order.set('frete_provedor', order_provedor_frete)
+  if (order_servico_id) order.set('frete_servico_id', order_servico_id)
+  if (order_transportadora) order.set('frete_transportadora', order_transportadora)
   if (cepDig) order.set('cep', cepDig)
   if (entregaTipo === 'retirada' && lojaRetirada) {
     order.set('store_unit', lojaRetirada.id)
