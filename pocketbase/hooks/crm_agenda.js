@@ -67,7 +67,7 @@ routerAdd('GET', '/backend/v1/crm/agenda', (e) => {
   const ticketMedio = qtdCompradores ? somaTotal / qtdCompradores : 0
 
   const candidatos = []
-  const descartados = { sem_telefone: 0, contatado_recente: 0, sem_motivo: 0 }
+  const descartados = { sem_telefone: 0, contatado_recente: 0, sem_motivo: 0, interno: 0 }
 
   for (let i = 0; i < contatos.length; i++) {
     const c = contatos[i]
@@ -83,6 +83,30 @@ routerAdd('GET', '/backend/v1/crm/agenda', (e) => {
 
     const nome = String(c.getString('name') || '').trim()
     const nomeL = nome.toLowerCase()
+
+    // ---- FILTRO DE CONTATO INTERNO ----
+    // A agenda trouxe "Allyson Siqueira AllPremmy", "Allpremmy Estoque" e
+    // "Cliente" generico (nome sem sobrenome). Vendedor ligando para o proprio
+    // dono e para o estoque e tempo perdido, e mancha a metrica.
+    const soMarcaOuVazio =
+      nomeL.replace(/allpremmy|all premmy/g, '').trim().length === 0 ||
+      nomeL
+        .replace(/allpremmy|all premmy/g, '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length < 2
+    if (
+      nomeL === 'cliente' ||
+      nomeL.indexOf('estoque') >= 0 ||
+      nomeL.indexOf('fornecedor') >= 0 ||
+      nomeL.indexOf('representa') >= 0 ||
+      (nomeL.indexOf('allyson') >= 0 && nomeL.indexOf('siqueira') >= 0) ||
+      (nomeL.indexOf('allpremmy') >= 0 && soMarcaOuVazio)
+    ) {
+      descartados.interno = (descartados.interno || 0) + 1
+      continue
+    }
+
     const qtd = c.getInt('qtd_compras') || 0
     const total = c.getFloat('total_gasto') || 0
     const dias = c.getInt('dias_sem_comprar') || 0
