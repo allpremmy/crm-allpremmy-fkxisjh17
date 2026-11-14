@@ -21,6 +21,11 @@ routerAdd('GET', '/backend/v1/app/categorias', (e) => {
     jaqueta: 'Jaquetas',
     acessorio: 'Acessorios',
     perfume: 'Perfumaria',
+    regata: 'Regatas',
+    sueter: 'Sueteres',
+    mochila: 'Mochilas',
+    bolsa: 'Bolsas e Pochettes',
+    infantil: 'Infantil',
     outro: 'Outros',
   }
 
