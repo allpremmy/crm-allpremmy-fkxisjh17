@@ -87,7 +87,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     const somarMargemFrete = cfgFrete ? cfgFrete.getBool('somar_margem') : false
     const gratisAcimaFrete = cfgFrete ? cfgFrete.getFloat('frete_gratis_acima') || 0 : 0
 
-    // peso e medidas a partir dos itens
+    // As listas ids/qtys/sizes são preenchidas LOGO ABAIXO (bloco de itens).
+    // Este bloco roda antes delas, então usamos items[] direto — foi o que
+    // derrubou a rota com "Cannot access a variable before initialization".
     let pesoF = cfgFrete ? cfgFrete.getFloat('peso_padrao') || 0.3 : 0.3
     let altF = cfgFrete ? cfgFrete.getFloat('altura_padrao') || 6 : 6
     let largF = cfgFrete ? cfgFrete.getFloat('largura_padrao') || 24 : 24
@@ -96,11 +98,13 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     let maiorAlt = 0
     let maiorLarg = 0
     let maiorComp = 0
-    for (let i = 0; i < ids.length; i++) {
+    for (let i = 0; i < items.length; i++) {
+      const qtdItem = parseInt(items[i].qty, 10) || 1
+      const pidItem = String(items[i].product_id || '')
       try {
-        const pp = $app.findRecordById('products', ids[i])
+        const pp = $app.findRecordById('products', pidItem)
         const pw = pp.getFloat('peso_kg') || 0
-        pesoSoma += (pw > 0 ? pw : 0.3) * qtys[i]
+        pesoSoma += (pw > 0 ? pw : 0.3) * qtdItem
         const ph = pp.getFloat('altura_cm') || 0
         const pl = pp.getFloat('largura_cm') || 0
         const pc = pp.getFloat('comprimento_cm') || 0
@@ -108,7 +112,7 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
         if (pl > maiorLarg) maiorLarg = pl
         if (pc > maiorComp) maiorComp = pc
       } catch (_) {
-        pesoSoma += 0.3 * qtys[i]
+        pesoSoma += 0.3 * qtdItem
       }
     }
     if (pesoSoma > 0) pesoF = Math.round(pesoSoma * 1000) / 1000
@@ -128,9 +132,11 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     }
     // valor aproximado dos itens (para seguro): usa o preço de varejo
     let valorItens = 0
-    for (let i = 0; i < ids.length; i++) {
+    for (let i = 0; i < items.length; i++) {
       try {
-        valorItens += $app.findRecordById('products', ids[i]).getFloat('price') * qtys[i]
+        valorItens +=
+          $app.findRecordById('products', String(items[i].product_id || '')).getFloat('price') *
+          (parseInt(items[i].qty, 10) || 1)
       } catch (_) {}
     }
     if (valorItens <= 0) valorItens = 1
@@ -299,9 +305,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     }
     if (gratisAcimaFrete > 0) {
       let somaProdutos = 0
-      for (let i = 0; i < ids.length; i++) {
+      for (let i = 0; i < items.length; i++) {
         try {
-          const pp = $app.findRecordById('products', ids[i])
+          const pp = $app.findRecordById('products', String(items[i].product_id || ''))
           let c = Math.round(pp.getFloat('price') * 100)
           if (tier === 'revendedor') {
             c = Math.round((c * 65) / 100)
@@ -311,7 +317,7 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
               if (c < piso) c = piso
             }
           }
-          somaProdutos += c * qtys[i]
+          somaProdutos += c * (parseInt(items[i].qty, 10) || 1)
         } catch (_) {}
       }
       if (somaProdutos / 100 >= gratisAcimaFrete) freteValor = 0
