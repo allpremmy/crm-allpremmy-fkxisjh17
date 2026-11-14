@@ -6,12 +6,44 @@ routerAdd('POST', '/backend/v1/manutencao/limpar-teste', (e) => {
   const given = String((e.requestInfo().query || {}).t || '')
   if (!expected || given !== expected) throw new ForbiddenError('Acesso negado.')
 
+  // TRAVA (14/11/2026): antes isto apagava TODO pedido do app sem owner, o que
+  // ENGOLIU um pedido real de cliente (Girlene). Pedido sem owner é o normal do
+  // app: quem compra como visitante nunca tem owner. Agora só apaga o que for
+  // comprovadamente teste: contato com telefone/e-mail da lista de teste, ou
+  // pedido órfão sem contato nenhum.
+  const TELS_TESTE = ['85999990000', '85988880000', '5500000000000', '11999999999']
+  const EMAILS_TESTE = [
+    'loja.alpha@teste.com',
+    'loja.nova@teste.com',
+    'cliente.novo@allpremmy.com.br',
+    'cliente.dois@allpremmy.com.br',
+    'revenda.teste@allpremmy.com.br',
+    'hacker.teste@allpremmy.com.br',
+  ]
+  const ehTeste = function (contatoId) {
+    if (!contatoId) return true
+    try {
+      const c = $app.findRecordById('contacts', contatoId)
+      const digitos = String(c.getString('phone_digits') || c.getString('phone') || '').replace(
+        /\D/g,
+        '',
+      )
+      if (TELS_TESTE.indexOf(digitos) >= 0) return true
+      const email = String(c.getString('email') || '').toLowerCase()
+      if (email && EMAILS_TESTE.indexOf(email) >= 0) return true
+      const nome = String(c.getString('name') || '').toLowerCase()
+      if (nome.indexOf('teste') >= 0) return true
+      return false
+    } catch (_) {
+      return true // contato não existe mais: o pedido é órfão
+    }
+  }
+
   const removed = []
   const orders = $app.findRecordsByFilter('orders', 'channel = "app"', '-created', 50, 0)
   for (let i = 0; i < orders.length; i++) {
     const o = orders[i]
-    if (!o.getString('owner')) {
-      // pedido sem dono = criado pela validação da API, não por um vendedor logado
+    if (ehTeste(o.getString('contact'))) {
       const items = $app.findRecordsByFilter('order_items', 'order = {:o}', '', 200, 0, { o: o.id })
       for (let k = 0; k < items.length; k++) {
         // o hook de delete devolve a quantidade ao estoque
