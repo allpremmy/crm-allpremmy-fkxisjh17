@@ -26,7 +26,10 @@ routerAdd('GET', '/backend/v1/app/expo-check', (e) => {
   }
 
   // consulta a API do Expo (GraphQL) para validar o token
-  const query = '{"query":"query { viewer { id username email } }"}'
+  // ATENCAO: nesta versao da API do Expo, o campo `viewer` responde null
+  // para token pessoal. Testamos primeiro o `me` (que devolve o usuario dono
+  // do token) e, se falhar, tentamos `viewer`.
+  const query = '{"query":"query { me { id username email } }"}'
   let valido = false
   let usuario = null
   let http = 0
@@ -46,15 +49,19 @@ routerAdd('GET', '/backend/v1/app/expo-check', (e) => {
     })
     http = res.status !== undefined ? res.status : res.statusCode
     const d = res.json
-    if (d && d.data && d.data.viewer) {
+    const quem = d && d.data ? d.data.me || d.data.viewer : null
+    if (quem && (quem.username || quem.id)) {
       valido = true
       usuario = {
-        username: d.data.viewer.username || '',
-        email: d.data.viewer.email || '',
-        id: d.data.viewer.id || '',
+        username: quem.username || '',
+        email: quem.email || '',
+        id: quem.id || '',
       }
     } else if (d && d.errors) {
       erro = JSON.stringify(d.errors).slice(0, 300)
+    } else {
+      // token aceito (HTTP 200) mas sem dados: guarda a resposta crua resumida
+      erro = 'resposta sem usuario: ' + JSON.stringify(d || {}).slice(0, 250)
     }
   } catch (err) {
     erro = String(err).slice(0, 200)
