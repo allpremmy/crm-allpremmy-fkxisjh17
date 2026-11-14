@@ -19,7 +19,26 @@ cronAdd('tiny_imagens_lote', '*/10 * * * *', () => {
   const clientId = $secrets.get('TINY_CLIENT_ID') || ''
   const clientSecret = $secrets.get('TINY_CLIENT_SECRET') || ''
   const MAX_COPIA = 12 // acima disso, nao replica a foto no grupo
-  const LOTE = 25 // por execucao; o Tiny aceita 30 req/min
+
+  // PAUSA DE PRIORIDADE (14/11/2026): o importador de PESO E MEDIDAS
+  // (tiny_dimensoes_cron) depende da MESMA cota de 30 req/min do Tiny, e o
+  // frete está errado enquanto 163 produtos publicados no app não têm peso.
+  // Os 175 produtos do app JÁ TÊM foto, então este cron está trabalhando só
+  // em produto que ninguém vê. Ele volta sozinho quando `peso_kg` estiver
+  // preenchido nos publicados (a checagem é barata: uma varredura em memória).
+  try {
+    const todosApp = $app.findRecordsByFilter('products', '', '-stock', 4000, 0)
+    let appSemPeso = 0
+    for (let i = 0; i < todosApp.length; i++) {
+      const r = todosApp[i]
+      if (r.getBool('no_app') && !(r.getFloat('peso_kg') > 0)) appSemPeso++
+    }
+    if (appSemPeso > 0) return // peso é prioridade: cede a vez nesta rodada
+  } catch (_) {}
+
+  // LOTE reduzido de 25 para 8: 25 requisições disparadas de uma vez estouram
+  // a cota compartilhada (o Tiny conta a conta inteira, não a chamada isolada).
+  const LOTE = 8
 
   let authRec = null
   try {
