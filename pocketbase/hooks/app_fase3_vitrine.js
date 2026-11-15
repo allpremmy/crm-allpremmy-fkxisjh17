@@ -109,6 +109,11 @@ routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
     // fallback era "vitrine vazia".
     if (tipo === 'banner' || tipo === 'video') {
       bloco.produtos = []
+      // a proporção da arte vai junto: o app desenha cada banner no formato em
+      // que ele foi feito. Sem isso, um banner largo seria cortado no retrato
+      // do carrossel — e o corte pega justamente o texto da campanha.
+      const prop = b.getFloat('proporcao')
+      if (prop > 0) bloco.proporcao = prop
       out.push(bloco)
       continue
     }
