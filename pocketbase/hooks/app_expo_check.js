@@ -55,6 +55,45 @@ routerAdd('GET', '/backend/v1/app/expo-check', (e) => {
     }
   }
 
+  // 1b) SCHEMA ATUAL do Expo: `me` e `viewer` devolvem null para token de
+  // robô (robot token, que é o tipo criado em expo.dev > Access Tokens). O
+  // campo que responde de verdade é `meActor`. Descoberto em 15/11/2026 —
+  // antes desta tentativa o token parecia inválido mesmo funcionando.
+  const gqlAtuais = [
+    {
+      nome: 'gql.meActor',
+      q: '{"query":"query { meActor { __typename id ... on User { username email } ... on Robot { firstName } } }"}',
+    },
+    { nome: 'gql.meActor2', q: '{"query":"query { meActor { id } }"}' },
+    {
+      nome: 'gql.accountByName',
+      q: '{"query":"query { account { name ownerUserActor { username } } }"}',
+    },
+  ]
+  for (let i = 0; i < gqlAtuais.length; i++) {
+    try {
+      const res = $http.send({
+        url: 'https://api.expo.dev/graphql',
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: gqlAtuais[i].q,
+        timeout: 25,
+      })
+      const st = res.status !== undefined ? res.status : res.statusCode
+      tentativas.push({
+        via: gqlAtuais[i].nome,
+        http: st,
+        corpo: JSON.stringify(res.json || {}).slice(0, 250),
+      })
+    } catch (err) {
+      tentativas.push({ via: gqlAtuais[i].nome, erro: String(err).slice(0, 120) })
+    }
+  }
+
   // 2) REST v2
   const rests = ['https://api.expo.dev/v2/me', 'https://api.expo.dev/v2/auth/user']
   for (let i = 0; i < rests.length; i++) {
@@ -98,12 +137,22 @@ routerAdd('GET', '/backend/v1/app/expo-check', (e) => {
   }
 
   // considera valido se ALGUMA tentativa trouxe dado de usuario
+  // considera válido quando a resposta traz identificação do dono do token.
+  // `Robot` é o tipo de token criado em expo.dev > Access Tokens, e é o que o
+  // dono gerou. Aceitar só `username` dava falso negativo.
   let valido = false
   for (let i = 0; i < tentativas.length; i++) {
     const c = String(tentativas[i].corpo || '')
-    if (c.indexOf('"username"') >= 0 || c.indexOf('"accounts"') >= 0 || c.indexOf('"name"') >= 0) {
+    if (
+      c.indexOf('"username"') >= 0 ||
+      c.indexOf('"accounts"') >= 0 ||
+      c.indexOf('"Robot"') >= 0 ||
+      c.indexOf('"firstName"') >= 0
+    ) {
       valido = true
     }
+    // resposta do GraphQL com dado não-nulo do ator também vale
+    if (c.indexOf('"meActor"') >= 0 && c.indexOf('"meActor":null') < 0) valido = true
   }
 
   return e.json(200, {
