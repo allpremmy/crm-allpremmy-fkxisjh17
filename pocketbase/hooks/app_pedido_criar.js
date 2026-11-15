@@ -81,13 +81,15 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (cepDig.length !== 8) {
       throw new BadRequestError('Informe um CEP valido para a entrega.')
     }
-    const cfg = (function () {
-      try {
-        return $app.findFirstRecordByData('frete_config', 'ativo', true)
-      } catch (_) {
-        return null
-      }
-    })()
+    // A coleção certa é `shipping_settings` (é a que a tela Frete do CRM usa e
+    // a que o endpoint /app/frete lê). Eu tinha escrito `frete_config`, que não
+    // existe — o cfg vinha null e todo pedido morria em "Frete indisponivel".
+    let cfg = null
+    try {
+      cfg = $app.findFirstRecordByFilter('shipping_settings', 'id != ""', {})
+    } catch (_) {
+      cfg = null
+    }
     if (!cfg) throw new BadRequestError('Frete indisponivel no momento.')
 
     let pesoTotal = 0
@@ -119,7 +121,15 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (largura <= 0) largura = 17
     if (comprimento <= 0) comprimento = 28
 
-    const provedor = String(cfg.getString('provedor') || 'superfrete')
+    // O valor gravado na tela é 'melhor_envio' (com underscore). Comparar com
+    // 'melhorenvio' nunca casava e o pedido caía em "não foi possível calcular".
+    const provedorBruto = String(cfg.getString('provedor') || 'superfrete')
+      .trim()
+      .toLowerCase()
+    const provedor =
+      provedorBruto === 'melhor_envio' || provedorBruto === 'melhorenvio'
+        ? 'melhorenvio'
+        : provedorBruto
     const token = String(cfg.getString('token') || '')
     if (!token) throw new BadRequestError('Frete indisponivel no momento.')
     order_provedor_frete = provedor
