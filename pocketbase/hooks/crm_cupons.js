@@ -12,10 +12,6 @@
 // TODAS exigem admin ou PROBE_KEY. O cupom nunca é criado em massa sem uma
 // ação explícita.
 
-const DESCONTO_PCT = 10
-const DESCONTO_TETO = 30
-const VALIDADE_DIAS = 30
-
 // ---------------------------------------------------------------------------
 routerAdd('GET', '/backend/v1/crm/cupons/elegiveis', (e) => {
   const q = e.requestInfo().query || {}
@@ -24,6 +20,10 @@ routerAdd('GET', '/backend/v1/crm/cupons/elegiveis', (e) => {
   const porSegredo = esperado && k === esperado
   const porAdmin = e.auth && e.auth.getString('role') === 'admin'
   if (!porSegredo && !porAdmin) throw new ForbiddenError('Sem acesso.')
+
+  const DESCONTO_PCT = 10
+  const DESCONTO_TETO = 30
+  const VALIDADE_DIAS = 30
 
   const limite = Math.min(60, Math.max(1, parseInt(q.limite, 10) || 20))
 
@@ -99,6 +99,10 @@ routerAdd('POST', '/backend/v1/crm/cupons/emitir', (e) => {
   const porSegredo = esperado && k === esperado
   const porAdmin = e.auth && e.auth.getString('role') === 'admin'
   if (!porSegredo && !porAdmin) throw new ForbiddenError('Sem acesso.')
+
+  const DESCONTO_PCT = 10
+  const DESCONTO_TETO = 30
+  const VALIDADE_DIAS = 30
 
   const body = e.requestInfo().body || {}
   const contactId = String(body.contact_id || '')
@@ -305,6 +309,10 @@ routerAdd('GET', '/backend/v1/crm/cupons/resumo', (e) => {
   const porSegredo = esperado && k === esperado
   const porAdmin = e.auth && e.auth.getString('role') === 'admin'
   if (!porSegredo && !porAdmin) throw new ForbiddenError('Sem acesso.')
+
+  const DESCONTO_PCT = 10
+  const DESCONTO_TETO = 30
+  const VALIDADE_DIAS = 30
 
   const cupons = $app.findRecordsByFilter('cupons', '', '-created', 20000, 0)
 
