@@ -512,12 +512,18 @@ routerAdd('GET', '/backend/v1/crm/relatorio', (e) => {
       porContato[cid].push({ data: dt, total: o.getFloat('total') || 0, id: o.id })
     }
 
+    // SO CLIENTE REAL: contato marcado como 'sistema' (Consumidor Final,
+    // Balcao, Nao informado) nao e pessoa. Contar os 198 pedidos dele como
+    // recompra de um unico cliente distorcia tudo — decisao do dono 15/11.
     const contatos = $app.findRecordsByFilter('contacts', '', '', 20000, 0)
     const nomeDe = {}
     const foneDe = {}
+    const ehSistema = {}
     for (let i = 0; i < contatos.length; i++) {
-      nomeDe[contatos[i].id] = contatos[i].getString('name')
-      foneDe[contatos[i].id] = contatos[i].getString('phone') || contatos[i].getString('celular')
+      const c = contatos[i]
+      nomeDe[c.id] = c.getString('name')
+      foneDe[c.id] = c.getString('phone') || c.getString('celular')
+      if (c.getString('tipo') === 'sistema') ehSistema[c.id] = true
     }
 
     const intervalos = []
@@ -527,7 +533,12 @@ routerAdd('GET', '/backend/v1/crm/relatorio', (e) => {
     let somaIntervalo = 0
     let somaTotal = 0
 
+    let pedidosSemCliente = 0
     for (const cid in porContato) {
+      if (ehSistema[cid]) {
+        pedidosSemCliente += porContato[cid].length
+        continue
+      }
       const lista = porContato[cid]
       lista.sort(function (a, b) {
         return a.data < b.data ? -1 : 1
@@ -591,6 +602,7 @@ routerAdd('GET', '/backend/v1/crm/relatorio', (e) => {
     const totalClientes = comUma + comDuasOuMais
 
     out.resumo = {
+      pedidos_sem_cliente_identificado: pedidosSemCliente,
       clientes_com_compra: totalClientes,
       compraram_uma_vez: comUma,
       compraram_duas_ou_mais: comDuasOuMais,

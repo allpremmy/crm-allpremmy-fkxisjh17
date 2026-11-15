@@ -55,6 +55,13 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
       for (let i = 0; i < gens.length; i++) ignorar[gens[i].id] = true
     } catch (_) {}
 
+    // contato de SISTEMA (Consumidor Final, Balcao) nao recebe RFM: nao e
+    // pessoa, e o balcao. Deixar sem marca-lo fazia um "cliente" comprar 198x.
+    const ehSistema = {}
+    for (let i = 0; i < contatos.length; i++) {
+      if (contatos[i].getString('tipo') === 'sistema') ehSistema[contatos[i].id] = true
+    }
+
     // agrega pedidos por contato (ignora cancelado)
     const porContato = {}
     for (let i = 0; i < pedidos.length; i++) {
@@ -62,6 +69,7 @@ routerAdd('POST', '/backend/v1/crm/recalcular', (e) => {
       if (o.getString('status') === 'cancelado') continue
       const cid = o.getString('contact')
       if (!cid) continue
+      if (ehSistema[cid]) continue
       if (ignorar[cid]) continue
       const dt = String(o.getString('placed_at') || '').slice(0, 10)
       const v = o.getFloat('total') || 0
