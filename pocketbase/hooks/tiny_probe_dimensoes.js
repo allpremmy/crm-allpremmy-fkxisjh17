@@ -85,6 +85,9 @@ routerAdd('POST', '/backend/v1/tiny/probe-dimensoes', (e) => {
       id: String(ids[i]),
       status: st,
       descricao: d ? d.descricao : null,
+      sku: d ? d.sku : null,
+      tipo: d ? d.tipo : null,
+      tipoVariacao: d ? d.tipoVariacao : null,
       dimensoes: d ? d.dimensoes : null,
       estoque: d ? d.estoque : null,
       precos: d ? d.precos : null,
@@ -92,6 +95,11 @@ routerAdd('POST', '/backend/v1/tiny/probe-dimensoes', (e) => {
       seo: d ? d.seo : null,
       marca: d ? d.marca : null,
       categoria: d ? d.categoria : null,
+      // o que interessa agora: como o Tiny guarda cor e tamanho da variação
+      variacoes: d && d.variacoes ? d.variacoes : null,
+      produtoPai: d && d.produtoPai ? d.produtoPai : null,
+      // todas as chaves de primeiro nível, para não escapar nada
+      chaves: d ? Object.keys(d) : null,
     })
   }
   return e.json(200, { ok: true, itens: out })
