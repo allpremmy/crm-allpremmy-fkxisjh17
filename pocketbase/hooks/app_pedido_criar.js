@@ -402,6 +402,17 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
 
   const segmento = tier === 'revendedor' ? 'atacado' : 'varejo'
 
+  // ---- FLUXO DE PRESENTE (Fase 3) ----
+  // Presente não é só "mensagem bonita": muda a operação. Quem recebe não deve
+  // ver o preço, então o pedido precisa sair marcado para o time não mandar a
+  // nota com valor dentro da caixa. Embalagem é cobrada à parte ou brinde,
+  // decisão do dono — aqui só registramos a escolha.
+  const presente = body.presente && typeof body.presente === 'object' ? body.presente : null
+  const ehPresente = !!(presente && presente.ativo)
+  const mensagemPresente = ehPresente ? String(presente.mensagem || '').slice(0, 300) : ''
+  const embalagemPresente = ehPresente ? !!presente.embalagem : false
+  const remetentePresente = ehPresente ? String(presente.remetente || '').slice(0, 120) : ''
+
   // ---- contato: reusa pelo telefone, senao cria ----
   const digits = phone.replace(/\D/g, '')
   let contact = null
@@ -494,6 +505,12 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('etapa_atualizada_em', new DateTime().string())
   // status_financeiro aceita apenas: pendente | gerado | cancelado.
   // O "a combinar" fica no campo forma_pagamento + canal_fechamento.
+  if (ehPresente) {
+    order.set('presente', true)
+    order.set('presente_mensagem', mensagemPresente)
+    order.set('presente_embalagem', embalagemPresente)
+    order.set('presente_remetente', remetentePresente)
+  }
   order.set('status_financeiro', 'pendente')
   order.set('forma_pagamento', method)
   order.set('canal_fechamento', method === 'whatsapp' ? 'whatsapp' : 'app')
