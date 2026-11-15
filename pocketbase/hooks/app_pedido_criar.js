@@ -223,6 +223,41 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       }
     }
 
+    // PLANO B: a rota GET /app/frete cai na tabela de faixas de CEP quando o
+    // provedor falha — o pedido tem de fazer o MESMO, senão o cliente vê o
+    // preço na tela e recebe "não foi possível calcular o frete" ao confirmar.
+    if (!cotacao && cepDig.length === 8) {
+      let zona = null
+      let melhorPrefixo = -1
+      const zonas = $app.findRecordsByFilter('shipping_zones', 'ativa = true', 'ordem', 50, 0)
+      for (let z = 0; z < zonas.length; z++) {
+        if (zonas[z].getBool('retirada_loja')) continue
+        const prefixo = String(zonas[z].getString('cep_prefixo') || '')
+        if (prefixo && cepDig.indexOf(prefixo) === 0 && prefixo.length > melhorPrefixo) {
+          zona = zonas[z]
+          melhorPrefixo = prefixo.length
+        }
+      }
+      if (!zona) {
+        for (let z = zonas.length - 1; z >= 0; z--) {
+          if (!zonas[z].getBool('retirada_loja')) {
+            zona = zonas[z]
+            break
+          }
+        }
+      }
+      if (zona) {
+        cotacao = {
+          name: zona.getString('nome'),
+          price: zona.getFloat('valor') || 0,
+          delivery_time: zona.getInt('prazo_dias') || 5,
+          company: 'Tabela AllPremmy',
+          id: zona.id,
+        }
+        order_provedor_frete = 'tabela'
+      }
+    }
+
     if (!cotacao) {
       throw new BadRequestError('Nao foi possivel calcular o frete para este CEP.')
     }
