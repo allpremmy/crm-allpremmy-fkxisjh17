@@ -147,7 +147,11 @@ routerAdd('POST', '/backend/v1/tiny/sync-status', (e) => {
       const depois = mapa[String(sitTiny)] || antes
 
       o.set('situacao_tiny', sitTiny)
-      o.set('status_synced_at', new DateTime().string())
+      // o campo pode nao existir se a migracao 0034 nao rodou: nesse caso
+      // o set lanca e o pedido inteiro nao salva. Por isso e protegido.
+      try {
+        o.set('status_synced_at', new DateTime().string())
+      } catch (_) {}
       if (depois !== antes) {
         o.set('status_anterior', antes)
         o.set('status', depois)
