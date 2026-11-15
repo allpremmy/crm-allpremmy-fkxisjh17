@@ -9,7 +9,17 @@ onRecordCreateRequest((e) => {
   // criado por alguém autenticado (admin pelo CRM): respeita o que foi enviado
   if (e.auth) return e.next()
 
-  e.record.set('role', 'vendedor')
+  // BUG CORRIGIDO em 15/11/2026: aqui estava `role = 'vendedor'`, então TODO
+  // cliente que criava conta no app nascia como VENDEDOR e passava a ver o
+  // painel de vendas (meta, comissão, ranking do time). Verificado no banco:
+  // dos 10 usuários, 6 eram "vendedor" e a maioria era conta de cliente.
+  //
+  // A confusão era conceitual, e vale registrar para não voltar:
+  //   role = QUEM A PESSOA É (cliente | vendedor | admin) -> dá ACESSO
+  //   tier = QUE PREÇO ELA PAGA (varejo | revendedor)     -> dá DESCONTO
+  // "Revendedor" é preço, não cargo. Um cliente pode ser revendedor sem ser
+  // funcionário, e um funcionário pode comprar no varejo.
+  e.record.set('role', 'cliente')
   e.record.set('tier', 'varejo')
   e.record.set('tier_approved', false)
   e.record.set('tier_approved_at', null)
