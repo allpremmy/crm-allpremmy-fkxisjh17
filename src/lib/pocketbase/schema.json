@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T03:18:51.574Z",
+  "generatedAt": "2026-11-15T03:30:48.244Z",
   "collections": [
     {
       "name": "users",
@@ -1479,6 +1479,32 @@
         },
         {
           "name": "cupom_desconto",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem_venda",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "balcao",
+            "app",
+            "site",
+            "whatsapp",
+            "atacado",
+            "outro"
+          ]
+        },
+        {
+          "name": "comissao_valor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comissao_pct_aplicado",
           "type": "number",
           "required": false,
           "system": false
@@ -4728,6 +4754,119 @@
         "CREATE UNIQUE INDEX idx_cupons_codigo ON cupons (codigo)",
         "CREATE INDEX idx_cupons_contact ON cupons (contact)",
         "CREATE INDEX idx_cupons_status ON cupons (status)"
+      ]
+    },
+    {
+      "name": "vendedor_config",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || owner = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || owner = @request.auth.id)",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || owner = @request.auth.id)",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "owner",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "apelido",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_mensal",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comissao_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_verde_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_vendedor_config_owner ON vendedor_config (owner)"
+      ]
+    },
+    {
+      "name": "comissao_paga",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || vendedor = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || vendedor = @request.auth.id)",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "vendedor",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "pago_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registrado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_comissao_periodo ON comissao_paga (vendedor, periodo)"
       ]
     }
   ]
