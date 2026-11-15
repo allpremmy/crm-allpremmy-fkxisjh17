@@ -11,22 +11,24 @@
 // literal de string no filtro falha no JSVM. Por isso as coleções pequenas
 // (vitrine, looks) são carregadas em memória e filtradas em JS.
 
-// regra de preço única, repetida nas rotas (o JSVM não compartilha função
-// entre arquivos de hook)
-function precoDo(r, tier) {
-  const cents = Math.round(Number(r.getFloat('price') || 0) * 100)
-  // preço próprio do app, quando existir (seleção exclusiva)
-  const appCents = Math.round(Number(r.getFloat('preco_app') || 0) * 100)
-  const base = appCents > 0 ? appCents : cents
-  if (tier !== 'revendedor') return base / 100
-  const comDesconto = Math.round((base * 65) / 100)
-  const costCents = Math.round(Number(r.getFloat('cost') || 0) * 100)
-  if (costCents <= 0) return comDesconto / 100
-  const piso = Math.ceil(costCents / (1 - 0.2))
-  return (comDesconto < piso ? piso : comDesconto) / 100
-}
-
+// ARMADILHA CONFIRMADA (QA reprovou em 15/11/2026): função declarada no TOPO
+// deste arquivo NÃO existe em runtime — o JSVM do PocketBase roda cada
+// callback numa VM separada e o topo não é compartilhado. Resultado:
+// "ReferenceError: precoDo is not defined". A regra de preço tem de ser
+// escrita INLINE dentro de cada callback.
 routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
+  // regra de preço (idêntica ao catálogo: revendedor 65%, piso de 20%)
+  const precoDo = function (r, tier) {
+    const cents = Math.round(Number(r.getFloat('price') || 0) * 100)
+    const appCents = Math.round(Number(r.getFloat('preco_app') || 0) * 100)
+    const base = appCents > 0 ? appCents : cents
+    if (tier !== 'revendedor') return base / 100
+    const comDesconto = Math.round((base * 65) / 100)
+    const costCents = Math.round(Number(r.getFloat('cost') || 0) * 100)
+    if (costCents <= 0) return comDesconto / 100
+    const piso = Math.ceil(costCents / (1 - 0.2))
+    return (comDesconto < piso ? piso : comDesconto) / 100
+  }
   // tier: visitante cai em varejo
   let tier = 'varejo'
   const auth = e.request.header.get('Authorization') || ''
@@ -192,6 +194,17 @@ routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
 
 // GET /backend/v1/app/looks?produto=<id> — looks que combinam com a peça
 routerAdd('GET', '/backend/v1/app/looks', (e) => {
+  const precoDo = function (r, tier) {
+    const cents = Math.round(Number(r.getFloat('price') || 0) * 100)
+    const appCents = Math.round(Number(r.getFloat('preco_app') || 0) * 100)
+    const base = appCents > 0 ? appCents : cents
+    if (tier !== 'revendedor') return base / 100
+    const comDesconto = Math.round((base * 65) / 100)
+    const costCents = Math.round(Number(r.getFloat('cost') || 0) * 100)
+    if (costCents <= 0) return comDesconto / 100
+    const piso = Math.ceil(costCents / (1 - 0.2))
+    return (comDesconto < piso ? piso : comDesconto) / 100
+  }
   let tier = 'varejo'
   const auth = e.request.header.get('Authorization') || ''
   if (auth.indexOf('Bearer ') === 0) {
