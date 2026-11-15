@@ -16,7 +16,10 @@
 routerAdd('GET', '/backend/v1/app/favoritos', (e) => {
   if (!e.auth) throw new UnauthorizedError('Entre na sua conta para ver os favoritos.')
 
-  const minhas = $app.findRecordsByFilter('wishlist', 'owner = {:o}', '-created', 300, 0, {
+  // ORDENAÇÃO: `created` não existe nesta coleção (o PocketBase só cria os
+  // campos autodate quando a coleção é declarada com eles), e ordenar por ele
+  // derrubava a rota com "invalid sort field". `-id` mantém a ordem de inclusão.
+  const minhas = $app.findRecordsByFilter('wishlist', 'owner = {:o}', '-id', 300, 0, {
     o: e.auth.id,
   })
 
