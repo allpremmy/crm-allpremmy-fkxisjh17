@@ -173,7 +173,24 @@ routerAdd('POST', '/backend/v1/tiny/sync-status', (e) => {
     }
   }
 
-  const faltam = abertos.length - processados
+  // CORRECAO DO ROTULO (15/11/2026): antes `faltam` era "quantos sobraram
+  // neste lote", o que nunca zerava porque o lote (6) e menor que o total de
+  // abertos (26) — parecia travado. O numero util e "quantos ainda NAO foram
+  // conferidos neste ciclo", contado pela data de sincronizacao.
+  const inicioCiclo = Date.now() - 30 * 60 * 1000 // 30 minutos
+  let semSync = 0
+  try {
+    const relidos = $app.findRecordsByFilter('orders', '', '-placed_at', 20000, 0)
+    for (let i = 0; i < relidos.length; i++) {
+      const st2 = relidos[i].getString('status')
+      if (st2 === 'entregue' || st2 === 'cancelado') continue
+      if (!relidos[i].getString('tiny_id')) continue
+      const dt = relidos[i].getDateTime('status_synced_at')
+      const ts = dt && !dt.isZero() ? dt.time().unix() * 1000 : 0
+      if (ts < inicioCiclo) semSync++
+    }
+  } catch (_) {}
+  const faltam = semSync
 
   try {
     $app
