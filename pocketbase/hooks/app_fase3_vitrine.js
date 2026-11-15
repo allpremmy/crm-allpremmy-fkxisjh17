@@ -187,11 +187,31 @@ routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
         destino: { tipo: 'nenhum', valor: '' },
       })
     }
+    // A prateleira "Prontas para levar" abria com CUECA, porque a ordem era
+    // "maior estoque primeiro" — e cueca é o que tem mais saldo no cadastro.
+    // Vitrine que abre com cueca não vende camisa: o cliente precisa ver
+    // primeiro as peças de maior valor. Ordem corrigida: preço decrescente e
+    // fora as categorias de baixo valor (cueca), que ficam no catálogo.
+    const CATEGORIA_DE_BAIXO_VALOR = { cueca: 1 }
+    const destaque = vivos
+      .filter(function (r) {
+        return !CATEGORIA_DE_BAIXO_VALOR[r.getString('category')]
+      })
+      .filter(function (r) {
+        return r.getFloat('stock') > 0
+      })
+      .sort(function (a, b) {
+        return (b.getFloat('price') || 0) - (a.getFloat('price') || 0)
+      })
+    const listaDestaque = []
+    for (let k = 0; k < destaque.length && listaDestaque.length < 10; k++) {
+      listaDestaque.push(soPreco(destaque[k]))
+    }
     out.push({
       tipo: 'prateleira',
       titulo: 'Prontas para levar',
       subtitulo: 'Com estoque agora',
-      produtos: montar('', null, 10),
+      produtos: listaDestaque,
       destino: { tipo: 'nenhum', valor: '' },
     })
     out.push({
