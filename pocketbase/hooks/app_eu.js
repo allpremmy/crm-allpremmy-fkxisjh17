@@ -17,6 +17,11 @@ routerAdd('GET', '/backend/v1/app/eu', (e) => {
   if (tier === 'revendedor' && approved) status = 'aprovado'
   else if (tier === 'revendedor') status = 'em_analise'
 
+  // PAPEL: é o que decide se o app mostra a área do vendedor. O MESMO app
+  // atende cliente e vendedor — o que muda é o `role` da conta. Sem este
+  // campo o app não tem como saber, e o vendedor cairia na loja como cliente.
+  const role = userRec.getString('role') || 'vendedor'
+
   return e.json(200, {
     id: userRec.id,
     name: userRec.getString('name'),
@@ -30,5 +35,9 @@ routerAdd('GET', '/backend/v1/app/eu', (e) => {
     status: status,
     discount_pct: tier === 'revendedor' && approved ? 35 : 0,
     requested_at: userRec.getString('tier_requested_at') || '',
+    // admin e vendedor veem a área de vendas; só admin vê o time todo
+    role: role,
+    eh_vendedor: role === 'admin' || role === 'vendedor',
+    eh_admin: role === 'admin',
   })
 })
