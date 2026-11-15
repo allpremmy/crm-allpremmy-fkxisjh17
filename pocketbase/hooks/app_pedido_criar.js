@@ -441,7 +441,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('code', code)
   order.set('contact', contact.id)
   order.set('channel', 'app')
-  order.set('status', 'pendente')
+  // `status` é um SELECT com valores próprios: mandar 'pendente' (inventado)
+  // derrubava a gravação. Sem set, vale o padrão da coleção.
   order.set('segmento', segmento)
   if (userRec) order.set('owner', userRec.id)
   order.set('total', totalCents / 100)
