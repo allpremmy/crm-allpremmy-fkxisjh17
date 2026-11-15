@@ -1,7 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import pb from '@/lib/pocketbase/client'
 
-export type Role = 'admin' | 'vendedor'
+// TRÊS papéis (corrigido 15/11/2026):
+//   cliente  -> compra no app. NÃO entra no CRM.
+//   vendedor -> funcionário. Trabalha no CRM (atende, vê a própria comissão).
+//   admin    -> dono/gestão. Vê tudo e configura.
+export type Role = 'cliente' | 'vendedor' | 'admin'
 
 export type AuthUser = {
   id: string
@@ -33,7 +37,9 @@ function currentUser(): AuthUser | null {
   const store = pb.authStore as unknown as { record?: AuthUser; model?: AuthUser }
   const u = store.record ?? store.model ?? null
   if (!u) return null
-  return { ...u, role: (u.role as Role) || 'vendedor' }
+  // padrão CLIENTE: conta sem perfil definido não entra no CRM. Antes o padrão
+  // era 'vendedor', o que dava acesso ao CRM para quem só se cadastrou no app.
+  return { ...u, role: (u.role as Role) || 'cliente' }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -56,16 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const auth = await pb.collection('users').authWithPassword(email.trim(), password)
-    const r = (auth.record as AuthUser)?.role
-    if (!r) {
-      // conta antiga sem perfil definido: assume vendedor até o admin ajustar
-      try {
-        await pb.collection('users').update(auth.record.id, { role: 'vendedor' })
-        await pb.collection('users').authRefresh()
-      } catch {
-        /* a regra pode bloquear; segue com o que veio */
-      }
-    }
+    // NÃO promover ninguém automaticamente: quem entrar sem `role` continua
+    // cliente e o guard abaixo barra o acesso ao CRM. Promover é ato do admin.
   }, [])
 
   const signUp = useCallback(async (name: string, email: string, password: string) => {
@@ -74,7 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: email.trim(),
       password,
       passwordConfirm: password,
-      role: 'vendedor',
+      // quem se cadastra pela tela pública é CLIENTE. Para ser vendedor, o
+      // administrador cria/promove em Equipe.
+      role: 'cliente',
     })
     await pb.collection('users').authWithPassword(email.trim(), password)
   }, [])

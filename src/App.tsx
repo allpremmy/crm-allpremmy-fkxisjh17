@@ -58,6 +58,45 @@ function Guard({ children }: { children: ReactNode }) {
     )
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  // CLIENTE não entra no CRM (decisão do dono, 15/11): o app é para comprar, o
+  // CRM é para trabalhar. Sem esta barreira, quem se cadastrou no app podia
+  // abrir o CRM digitando a URL.
+  if (user.role === 'cliente') return <ClienteNaoEntra />
+  return <>{children}</>
+}
+
+function ClienteNaoEntra() {
+  const { signOut } = useAuth()
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+      <div className="max-w-md rounded-xl border bg-white p-6 text-center">
+        <p className="text-lg font-semibold">Esta área é da equipe</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Sua conta é de cliente, e o CRM é usado pela equipe AllPremmy. Para comprar, use o app
+          AllPremmy.
+        </p>
+        <button
+          onClick={signOut}
+          className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+        >
+          Sair
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Rota só de administrador: esconder do menu não basta, a URL continua acessível.
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { isAdmin, ready } = useAuth()
+  if (!ready) return null
+  if (!isAdmin) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        Esta tela é restrita ao administrador.
+      </div>
+    )
+  }
   return <>{children}</>
 }
 
@@ -113,8 +152,22 @@ const App = () => (
             <Route path="/revendedores" element={<Revendedores />} />
             <Route path="/equipe" element={<Equipe />} />
             <Route path="/integracoes" element={<Integracoes />} />
-            <Route path="/pagamentos" element={<Pagamentos />} />
-            <Route path="/chave-pix" element={<ChavePix />} />
+            <Route
+              path="/pagamentos"
+              element={
+                <AdminOnly>
+                  <Pagamentos />
+                </AdminOnly>
+              }
+            />
+            <Route
+              path="/chave-pix"
+              element={
+                <AdminOnly>
+                  <ChavePix />
+                </AdminOnly>
+              }
+            />
             <Route path="/financeiro/tiny" element={<FinanceiroTiny />} />
             <Route path="/financeiro/contas" element={<ContasTiny />} />
             <Route path="/publicar-app" element={<AppPublicacao />} />

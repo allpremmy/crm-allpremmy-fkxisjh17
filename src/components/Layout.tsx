@@ -63,8 +63,10 @@ const NAV: NavItem[] = [
   { to: '/metas', label: 'Metas', icon: Target },
   { to: '/revendedores', label: 'Revendedores', icon: Store, adminOnly: true },
   { to: '/integracoes', label: 'Integrações', icon: Plug, adminOnly: true },
-  { to: '/pagamentos', label: 'Pagamentos', icon: CreditoIcon },
-  { to: '/chave-pix', label: 'Chave Pix', icon: QrCode },
+  // `adminOnly` por SEGURANÇA: estas duas telas guardam credencial de dinheiro
+  // (token do Mercado Pago e chave Pix). Vendedor não precisa e não deve ver.
+  { to: '/pagamentos', label: 'Pagamentos', icon: CreditoIcon, adminOnly: true },
+  { to: '/chave-pix', label: 'Chave Pix', icon: QrCode, adminOnly: true },
   { to: '/financeiro/tiny', label: 'Resumo Tiny', icon: DbIcon, adminOnly: true },
   { to: '/financeiro/contas', label: 'Contas do Tiny', icon: Wallet2, adminOnly: true },
   { to: '/equipe', label: 'Equipe', icon: ShieldCheck, adminOnly: true },
