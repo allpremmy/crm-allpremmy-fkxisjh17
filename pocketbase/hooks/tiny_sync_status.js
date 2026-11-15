@@ -84,7 +84,10 @@ routerAdd('POST', '/backend/v1/tiny/sync-status', (e) => {
     10: 'enviado',
   }
 
-  // pedidos que ainda podem mudar de status
+  // pedidos que ainda podem mudar de status.
+  // ORDENACAO CRITICA: precisa ser do MAIS ANTIGO conferido para o mais novo,
+  // senao cada rodada reprocessa os mesmos 6 primeiros e nunca avanca (o lote
+  // sempre pegava os mesmos). Pedido nunca conferido ('' ou nulo) vem primeiro.
   const abertos = []
   try {
     const todos = $app.findRecordsByFilter('orders', '', '-placed_at', 20000, 0)
@@ -94,6 +97,15 @@ routerAdd('POST', '/backend/v1/tiny/sync-status', (e) => {
       if (!todos[i].getString('tiny_id')) continue
       abertos.push(todos[i])
     }
+    abertos.sort(function (a, b) {
+      const sa = String(a.getString('status_synced_at') || '')
+      const sb = String(b.getString('status_synced_at') || '')
+      // vazio primeiro (nunca conferido)
+      if (sa === sb) return 0
+      if (!sa) return -1
+      if (!sb) return 1
+      return sa < sb ? -1 : 1
+    })
   } catch (_) {}
 
   if (!abertos.length) {
