@@ -35,6 +35,7 @@ import AgendaVendedor from './pages/AgendaVendedor'
 import Campanhas from './pages/Campanhas'
 import PosVendaNps from './pages/PosVendaNps'
 import MetaCliente from './pages/MetaCliente'
+import Cupons from './pages/Cupons'
 import FinanceiroConfig from './pages/FinanceiroConfig'
 import FinanceiroRecebiveis from './pages/FinanceiroRecebiveis'
 import BaseClientes from './pages/BaseClientes'
@@ -120,6 +121,7 @@ const App = () => (
             <Route path="/campanhas" element={<Campanhas />} />
             <Route path="/nps" element={<PosVendaNps />} />
             <Route path="/meta-cliente" element={<MetaCliente />} />
+            <Route path="/cupons" element={<Cupons />} />
             <Route path="/minha-conta" element={<MinhaConta />} />
           </Route>
           <Route path="*" element={<NotFound />} />
