@@ -1,684 +1,536 @@
-import { useMemo, useState } from 'react'
-import { Download, Filter, X } from 'lucide-react'
-import { useList } from '@/lib/useList'
-import { useAuth, type AuthUser } from '@/lib/auth'
+import { useEffect, useState } from 'react'
 import {
-  CHANNELS,
-  OPEN_STAGES,
-  ORDER_STATUS,
-  SEGMENTS,
-  brl,
-  chipOf,
-  fmtDate,
-  labelOf,
-  monthInput,
-  todayInput,
-  type Contact,
-  type Deal,
-  type Order,
-  type OrderItem,
-  type Product,
-} from '@/lib/crm'
+  BarChart3,
+  Download,
+  Package,
+  RefreshCw,
+  Repeat,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
+import { useAuth } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Empty, Field, KpiCard, NativeSelect, PageTitle, Pill, Row } from '@/components/ui-kit'
-import { cn } from '@/lib/utils'
+import { PageTitle, Pill } from '@/components/ui-kit'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
 
-type Preset = 'mes' | 'mes_anterior' | '90' | 'ano' | 'tudo' | 'custom'
+type Aba = 'mix' | 'vende_encalha' | 'conversao' | 'recompra'
 
-const PRESETS: { key: Preset; label: string }[] = [
-  { key: 'mes', label: 'Este mês' },
-  { key: 'mes_anterior', label: 'Mês passado' },
-  { key: '90', label: 'Últimos 90 dias' },
-  { key: 'ano', label: 'Este ano' },
-  { key: 'tudo', label: 'Tudo' },
-  { key: 'custom', label: 'Período…' },
+function brl(v: number) {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+const ABAS: { id: Aba; label: string }[] = [
+  { id: 'mix', label: 'Mix e curva ABC' },
+  { id: 'vende_encalha', label: 'Vende / encalha' },
+  { id: 'conversao', label: 'Conversão' },
+  { id: 'recompra', label: 'Recompra' },
 ]
-
-function iso(d: Date) {
-  const m = `${d.getMonth() + 1}`.padStart(2, '0')
-  const day = `${d.getDate()}`.padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
-
-function rangeOf(preset: Preset): { from: string; to: string } {
-  const now = new Date()
-  if (preset === 'mes') {
-    return { from: `${monthInput(now)}-01`, to: iso(now) }
-  }
-  if (preset === 'mes_anterior') {
-    const first = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const last = new Date(now.getFullYear(), now.getMonth(), 0)
-    return { from: iso(first), to: iso(last) }
-  }
-  if (preset === '90') {
-    const from = new Date(now.getTime() - 89 * 864e5)
-    return { from: iso(from), to: iso(now) }
-  }
-  if (preset === 'ano') {
-    return { from: `${now.getFullYear()}-01-01`, to: iso(now) }
-  }
-  return { from: '', to: '' }
-}
-
-const dayKey = (v?: string | null) => (v ? v.slice(0, 10) : '')
 
 export default function Relatorios() {
   const { isAdmin } = useAuth()
-  const { items: orders, loading } = useList<Order>('orders', {
-    sort: '-placed_at',
-    expand: 'contact',
-  })
-  const { items: orderItems } = useList<OrderItem>('order_items', { sort: '-created' })
-  const { items: products } = useList<Product>('products', { sort: 'name' })
-  const { items: deals } = useList<Deal>('deals', { sort: '-created' })
-  const { items: contacts } = useList<Contact>('contacts', { sort: 'name' })
-  const { items: team } = useList<AuthUser>('users', { sort: 'name', skip: !isAdmin })
+  const [aba, setAba] = useState<Aba>('mix')
+  const [dados, setDados] = useState<any>(null)
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
+  const [dias, setDias] = useState('365')
+  const [busca, setBusca] = useState('')
 
-  const [preset, setPreset] = useState<Preset>('mes')
-  const [from, setFrom] = useState(rangeOf('mes').from)
-  const [to, setTo] = useState(rangeOf('mes').to)
-  const [seller, setSeller] = useState('')
-  const [channel, setChannel] = useState('')
-  const [segment, setSegment] = useState('')
-  const [productId, setProductId] = useState('')
-  const [status, setStatus] = useState('')
-  const [showFilters, setShowFilters] = useState(true)
-
-  function applyPreset(p: Preset) {
-    setPreset(p)
-    const r = rangeOf(p)
-    setFrom(r.from)
-    setTo(r.to)
-  }
-
-  function clearFilters() {
-    applyPreset('mes')
-    setSeller('')
-    setChannel('')
-    setSegment('')
-    setProductId('')
-    setStatus('')
-  }
-
-  const productById = useMemo(() => {
-    const m: Record<string, Product> = {}
-    products.forEach((p) => (m[p.id] = p))
-    return m
-  }, [products])
-
-  const contactById = useMemo(() => {
-    const m: Record<string, Contact> = {}
-    contacts.forEach((c) => (m[c.id] = c))
-    return m
-  }, [contacts])
-
-  // itens por pedido
-  const itemsByOrder = useMemo(() => {
-    const m: Record<string, OrderItem[]> = {}
-    orderItems.forEach((it) => {
-      if (!it.order) return
-      ;(m[it.order] = m[it.order] || []).push(it)
-    })
-    return m
-  }, [orderItems])
-
-  const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (o.status === 'cancelado' || o.status === 'rascunho') {
-        if (status !== o.status) return false
-      }
-      if (status && o.status !== status) return false
-      const d = dayKey(o.placed_at || o.created)
-      if (from && d < from) return false
-      if (to && d > to) return false
-      if (seller && o.owner !== seller) return false
-      if (channel && o.channel !== channel) return false
-      const contact = contactById[o.contact]
-      if (segment && contact?.segment && contact.segment !== segment) return false
-      if (segment && !contact?.segment) return false
-      if (productId) {
-        const its = itemsByOrder[o.id] || []
-        if (!its.some((it) => it.product === productId)) return false
-      }
-      return true
-    })
-  }, [orders, from, to, seller, channel, segment, productId, status, contactById, itemsByOrder])
-
-  const netOf = (o: Order) => Math.max(0, (o.total || 0) - (o.discount || 0))
-
-  const metrics = useMemo(() => {
-    const revenue = filteredOrders.reduce((s, o) => s + netOf(o), 0)
-    const discount = filteredOrders.reduce((s, o) => s + (o.discount || 0), 0)
-    const gross = filteredOrders.reduce((s, o) => s + (o.total || 0), 0)
-    const count = filteredOrders.length
-    const ticket = count ? revenue / count : 0
-
-    // itens vendidos respeitando o filtro de produto
-    let units = 0
-    let cogs = 0
-    const byProduct: Record<string, { name: string; qty: number; revenue: number }> = {}
-    filteredOrders.forEach((o) => {
-      const its = itemsByOrder[o.id] || []
-      its.forEach((it) => {
-        if (productId && it.product !== productId) return
-        const p = it.product ? productById[it.product] : undefined
-        const qty = it.qty || 0
-        const value = qty * (it.unit_price || 0)
-        units += qty
-        if (p?.cost) cogs += qty * p.cost
-        const key = it.product || `desc:${it.description || 'Sem nome'}`
-        const cur = byProduct[key] || {
-          name: p?.name || it.description || 'Sem nome',
-          qty: 0,
-          revenue: 0,
-        }
-        cur.qty += qty
-        cur.revenue += value
-        byProduct[key] = cur
-      })
-    })
-
-    const bySeller: Record<string, { revenue: number; count: number }> = {}
-    filteredOrders.forEach((o) => {
-      const k = o.owner || 'sem-dono'
-      const cur = bySeller[k] || { revenue: 0, count: 0 }
-      cur.revenue += netOf(o)
-      cur.count++
-      bySeller[k] = cur
-    })
-
-    const byChannel: Record<string, { revenue: number; count: number }> = {}
-    filteredOrders.forEach((o) => {
-      const k = o.channel || 'outro'
-      const cur = byChannel[k] || { revenue: 0, count: 0 }
-      cur.revenue += netOf(o)
-      cur.count++
-      byChannel[k] = cur
-    })
-
-    const byDay: Record<string, number> = {}
-    filteredOrders.forEach((o) => {
-      const k = dayKey(o.placed_at || o.created)
-      if (!k) return
-      byDay[k] = (byDay[k] || 0) + netOf(o)
-    })
-
-    const byMonth: Record<string, number> = {}
-    filteredOrders.forEach((o) => {
-      const k = dayKey(o.placed_at || o.created).slice(0, 7)
-      if (!k) return
-      byMonth[k] = (byMonth[k] || 0) + netOf(o)
-    })
-
-    const newContacts = contacts.filter((c) => {
-      const d = dayKey(c.created)
-      if (from && d < from) return false
-      if (to && d > to) return false
-      if (seller && c.owner !== seller) return false
-      return true
-    }).length
-
-    const wonDeals = deals.filter((d) => {
-      if (d.stage !== 'ganho') return false
-      const k = dayKey(d.updated)
-      if (from && k < from) return false
-      if (to && k > to) return false
-      if (seller && d.owner !== seller) return false
-      return true
-    })
-
-    const closedDeals = deals.filter((d) => {
-      if (d.stage !== 'ganho' && d.stage !== 'perdido') return false
-      const k = dayKey(d.updated)
-      if (from && k < from) return false
-      if (to && k > to) return false
-      if (seller && d.owner !== seller) return false
-      return true
-    })
-
-    const lostByReason: Record<string, number> = {}
-    deals
-      .filter((d) => d.stage === 'perdido')
-      .forEach((d) => {
-        const k = d.loss_reason || 'outro'
-        lostByReason[k] = (lostByReason[k] || 0) + 1
-      })
-
-    const pipeline = deals
-      .filter((d) => {
-        if (!OPEN_STAGES.includes(d.stage || 'novo')) return false
-        if (seller && d.owner !== seller) return false
-        if (segment && d.segment && d.segment !== segment) return false
-        return true
-      })
-      .reduce((s, d) => s + (d.value || 0), 0)
-
-    return {
-      revenue,
-      discount,
-      gross,
-      count,
-      ticket,
-      units,
-      cogs,
-      margin: revenue - cogs,
-      marginPct: revenue > 0 ? Math.round(((revenue - cogs) / revenue) * 100) : 0,
-      byProduct: Object.values(byProduct).sort((a, b) => b.revenue - a.revenue),
-      bySeller: Object.entries(bySeller).sort((a, b) => b[1].revenue - a[1].revenue),
-      byChannel: Object.entries(byChannel).sort((a, b) => b[1].revenue - a[1].revenue),
-      byDay: Object.entries(byDay).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
-      byMonth: Object.entries(byMonth).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
-      newContacts,
-      won: wonDeals.length,
-      wonValue: wonDeals.reduce((s, d) => s + (d.value || 0), 0),
-      conversion: closedDeals.length ? Math.round((wonDeals.length / closedDeals.length) * 100) : 0,
-      lostByReason,
-      pipeline,
+  async function carregar(t: Aba = aba) {
+    setCarregando(true)
+    setErro('')
+    setDados(null)
+    try {
+      const r = await pb.send(`/backend/v1/crm/relatorio?tipo=${t}&dias=${dias}`, { method: 'GET' })
+      setDados(r)
+      setBusca('')
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    } finally {
+      setCarregando(false)
     }
-  }, [
-    filteredOrders,
-    orderItems,
-    itemsByOrder,
-    productById,
-    contacts,
-    deals,
-    from,
-    to,
-    seller,
-    segment,
-    productId,
-  ])
+  }
 
-  function exportCsv() {
-    const rows = [
-      ['Pedido', 'Data', 'Cliente', 'Vendedor', 'Canal', 'Status', 'Bruto', 'Desconto', 'Líquido'],
-      ...filteredOrders.map((o) => [
-        o.code || o.id,
-        dayKey(o.placed_at || o.created),
-        o.expand?.contact?.name || contactById[o.contact]?.name || '',
-        nameOf(o.owner),
-        labelOf(CHANNELS, o.channel),
-        labelOf(ORDER_STATUS, o.status),
-        String(o.total || 0).replace('.', ','),
-        String(o.discount || 0).replace('.', ','),
-        String(netOf(o)).replace('.', ','),
-      ]),
-    ]
-    const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';'))
-      .join('\n')
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+  useEffect(() => {
+    if (isAdmin) carregar(aba)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, aba, dias])
+
+  function baixarCsv() {
+    if (!dados?.csv) return
+    const blob = new Blob(['\ufeff' + dados.csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `relatorio-${from || 'inicio'}-a-${to || 'hoje'}.csv`
+    a.download = dados.csv_nome || 'relatorio.csv'
     a.click()
     URL.revokeObjectURL(url)
   }
 
-  function nameOf(id?: string) {
-    if (!id) return 'Sem vendedor'
-    const u = team.find((t) => t.id === id)
-    return u?.name || u?.email || 'Equipe'
+  if (!isAdmin) {
+    return (
+      <div className="max-w-3xl">
+        <div className="rounded-xl border bg-white p-5 text-sm text-muted-foreground">
+          Apenas administradores acessam os relatórios.
+        </div>
+      </div>
+    )
   }
 
-  const maxProduct = Math.max(1, ...metrics.byProduct.map((p) => p.revenue))
-  const maxSeller = Math.max(1, ...metrics.bySeller.map(([, v]) => v.revenue))
-  const maxChannel = Math.max(1, ...metrics.byChannel.map(([, v]) => v.revenue))
-  const maxDay = Math.max(1, ...metrics.byDay.map(([, v]) => v))
-  const maxMonth = Math.max(1, ...metrics.byMonth.map(([, v]) => v))
-
-  const activeFilters =
-    (seller ? 1 : 0) +
-    (channel ? 1 : 0) +
-    (segment ? 1 : 0) +
-    (productId ? 1 : 0) +
-    (status ? 1 : 0)
+  const filtra = (lista: any[], campos: string[]) => {
+    const q = busca.trim().toLowerCase()
+    if (!q) return lista
+    return lista.filter((i) =>
+      campos.some((c) =>
+        String(i[c] || '')
+          .toLowerCase()
+          .includes(q),
+      ),
+    )
+  }
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-6xl space-y-5">
       <PageTitle
-        title="Dashboard de resultados"
-        subtitle={`${from ? fmtDate(from) : 'início'} até ${to ? fmtDate(to) : 'hoje'} · ${metrics.count} pedidos${
-          activeFilters ? ` · ${activeFilters} filtro(s)` : ''
-        }`}
+        title="Relatórios"
+        subtitle="Mix, giro, conversão e recompra — todo relatório exporta CSV"
+        action={{ label: 'Atualizar', onClick: () => carregar() }}
       />
 
-      <div className="rounded-xl border bg-white p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.key}
-              onClick={() => (p.key === 'custom' ? setPreset('custom') : applyPreset(p.key))}
-              className={cn(
-                'rounded-full border px-3 py-1.5 text-xs font-medium',
-                preset === p.key
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-50',
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setShowFilters((v) => !v)}>
-              <Filter className="h-4 w-4" /> Filtros
-              {activeFilters ? (
-                <span className="ml-1 rounded-full bg-slate-900 px-1.5 text-[10px] text-white">
-                  {activeFilters}
-                </span>
-              ) : null}
-            </Button>
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!metrics.count}>
-              <Download className="h-4 w-4" /> CSV
-            </Button>
-            {activeFilters ? (
-              <Button variant="ghost" size="sm" onClick={clearFilters}>
-                <X className="h-4 w-4" /> Limpar
-              </Button>
-            ) : null}
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {ABAS.map((a) => (
+          <button
+            key={a.id}
+            onClick={() => setAba(a.id)}
+            className={`rounded-lg px-3 py-2 text-sm font-medium ${
+              aba === a.id
+                ? 'bg-slate-900 text-white'
+                : 'bg-white text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {a.label}
+          </button>
+        ))}
+        <select
+          value={dias}
+          onChange={(e) => setDias(e.target.value)}
+          className="ml-auto rounded-md border bg-white px-3 py-2 text-sm"
+        >
+          <option value="30">Últimos 30 dias</option>
+          <option value="90">Últimos 90 dias</option>
+          <option value="180">Últimos 180 dias</option>
+          <option value="365">Últimos 12 meses</option>
+        </select>
+        <Button variant="outline" size="sm" onClick={() => carregar()} disabled={carregando}>
+          <RefreshCw className={`h-4 w-4 ${carregando ? 'animate-spin' : ''}`} />
+          Recalcular
+        </Button>
+        <Button size="sm" onClick={baixarCsv} disabled={!dados?.csv}>
+          <Download className="h-4 w-4" />
+          Baixar CSV
+        </Button>
+      </div>
+
+      {erro ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {erro}
         </div>
+      ) : null}
+      {carregando ? <p className="text-sm text-muted-foreground">Calculando…</p> : null}
 
-        {showFilters ? (
-          <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <Field label="De">
-              <Input
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value)
-                  setPreset('custom')
-                }}
-              />
-            </Field>
-            <Field label="Até">
-              <Input
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value)
-                  setPreset('custom')
-                }}
-              />
-            </Field>
-            <Field label="Vendedor">
-              <NativeSelect
-                value={seller}
-                onChange={setSeller}
-                options={(isAdmin ? team : team.slice(0, 0)).map((t) => ({
-                  value: t.id,
-                  label: t.name || t.email,
-                }))}
-                placeholder="Todos"
-              />
-            </Field>
-            <Field label="Canal">
-              <NativeSelect
-                value={channel}
-                onChange={setChannel}
-                options={CHANNELS}
-                placeholder="Todos"
-              />
-            </Field>
-            <Field label="Segmento do cliente">
-              <NativeSelect
-                value={segment}
-                onChange={setSegment}
-                options={SEGMENTS}
-                placeholder="Todos"
-              />
-            </Field>
-            <Field label="Produto">
-              <NativeSelect
-                value={productId}
-                onChange={setProductId}
-                options={products.map((p) => ({ value: p.id, label: p.name }))}
-                placeholder="Todos"
-              />
-            </Field>
-            <Field label="Status do pedido">
-              <NativeSelect
-                value={status}
-                onChange={setStatus}
-                options={ORDER_STATUS}
-                placeholder="Todos"
-              />
-            </Field>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="Faturamento líquido"
-          value={brl(metrics.revenue)}
-          hint={`Bruto ${brl(metrics.gross)} · desconto ${brl(metrics.discount)}`}
-          tone="good"
-        />
-        <KpiCard
-          label="Pedidos"
-          value={String(metrics.count)}
-          hint={`Ticket médio ${brl(metrics.ticket)}`}
-        />
-        <KpiCard
-          label="Peças vendidas"
-          value={String(metrics.units)}
-          hint={
-            metrics.units && metrics.count
-              ? `${(metrics.units / metrics.count).toFixed(1)} por pedido`
-              : '—'
-          }
-        />
-        <KpiCard
-          label="Margem bruta"
-          value={`${metrics.marginPct}%`}
-          hint={`${brl(metrics.margin)} sobre ${brl(metrics.revenue)}`}
-          tone={metrics.marginPct >= 40 ? 'good' : metrics.marginPct > 0 ? 'warn' : undefined}
-        />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Em negociação" value={brl(metrics.pipeline)} hint="Oportunidades abertas" />
-        <KpiCard
-          label="Ganhos no período"
-          value={brl(metrics.wonValue)}
-          hint={`${metrics.won} negócios fechados`}
-        />
-        <KpiCard label="Conversão" value={`${metrics.conversion}%`} hint="Ganhos ÷ encerrados" />
-        <KpiCard
-          label="Novos contatos"
-          value={String(metrics.newContacts)}
-          hint="Base cadastrada no período"
-        />
-      </div>
-
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Carregando…</p>
-      ) : metrics.count === 0 ? (
-        <Empty>
-          Nenhum pedido no período com esses filtros. Registre pedidos em Pedidos ou amplie o
-          período.
-        </Empty>
-      ) : (
+      {/* ---------- MIX ---------- */}
+      {aba === 'mix' && dados ? (
         <>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-xl border bg-white p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Faturamento por mês
-              </h2>
-              <div className="mt-4 space-y-3">
-                {metrics.byMonth.slice(-12).map(([k, v]) => (
-                  <div key={k}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium capitalize">{labelMonth(k)}</span>
-                      <span className="text-muted-foreground">{brl(v)}</span>
-                    </div>
-                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-slate-900"
-                        style={{ width: `${Math.round((v / maxMonth) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Receita no período
+              </p>
+              <p className="text-lg font-semibold">{brl(dados.receita_total)}</p>
             </div>
-
-            <div className="rounded-xl border bg-white p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Por vendedor
-              </h2>
-              <div className="mt-4 space-y-3">
-                {metrics.bySeller.map(([id, v]) => (
-                  <div key={id}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium">{nameOf(id === 'sem-dono' ? '' : id)}</span>
-                      <span className="text-muted-foreground">
-                        {v.count} · {brl(v.revenue)}
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-emerald-500"
-                        style={{ width: `${Math.round((v.revenue / maxSeller) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Produtos vendidos
+              </p>
+              <p className="text-lg font-semibold">{dados.produtos_vendidos}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Curva A (80% receita)
+              </p>
+              <p className="text-lg font-semibold text-emerald-600">{dados.resumo_abc?.A || 0}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Curva C (cauda)
+              </p>
+              <p className="text-lg font-semibold text-slate-500">{dados.resumo_abc?.C || 0}</p>
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-xl border bg-white p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Por canal
-              </h2>
-              <div className="mt-4 space-y-3">
-                {metrics.byChannel.map(([k, v]) => (
-                  <div key={k}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium">{labelOf(CHANNELS, k)}</span>
-                      <span className="text-muted-foreground">
-                        {v.count} · {brl(v.revenue)}
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-sky-500"
-                        style={{ width: `${Math.round((v.revenue / maxChannel) * 100)}%` }}
-                      />
-                    </div>
+          <div className="rounded-xl border bg-white p-5">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <BarChart3 className="h-4 w-4" />
+              Por categoria
+            </h2>
+            <div className="mt-3 space-y-2">
+              {(dados.por_categoria || []).map((c: any) => (
+                <div key={c.categoria} className="flex items-center gap-3 text-sm">
+                  <span className="w-24 shrink-0 capitalize text-slate-600">{c.categoria}</span>
+                  <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
+                    <div
+                      className="h-full rounded bg-slate-800"
+                      style={{ width: `${Math.max(2, c.pct_receita)}%` }}
+                    />
                   </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-xl border bg-white">
-              <div className="border-b px-4 py-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  Produtos que mais venderam
-                </h2>
-              </div>
-              {metrics.byProduct.slice(0, 10).map((p) => (
-                <Row key={p.name}>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{p.name}</p>
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-violet-500"
-                        style={{ width: `${Math.round((p.revenue / maxProduct) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <span className="text-xs text-muted-foreground">{p.qty} un.</span>
-                  <span className="font-semibold">{brl(p.revenue)}</span>
-                </Row>
+                  <span className="w-24 shrink-0 text-right font-medium">{brl(c.receita)}</span>
+                  <span className="w-12 shrink-0 text-right text-xs text-muted-foreground">
+                    {c.pct_receita}%
+                  </span>
+                  <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">
+                    {c.margem_pct !== null ? `${c.margem_pct}% mg` : '—'}
+                  </span>
+                </div>
               ))}
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-xl border bg-white p-5 lg:col-span-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Faturamento por dia
+          <div className="rounded-xl border bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Package className="h-4 w-4" />
+                Por produto
               </h2>
-              <div className="mt-4 flex h-32 items-end gap-1">
-                {metrics.byDay.map(([k, v]) => (
-                  <div
-                    key={k}
-                    title={`${fmtDate(k)} · ${brl(v)}`}
-                    className="flex-1 rounded-t bg-slate-900/80 hover:bg-slate-900"
-                    style={{ height: `${Math.max(2, Math.round((v / maxDay) * 100))}%` }}
-                  />
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {metrics.byDay.length} dias com venda no período
-              </p>
+              <input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar produto ou SKU"
+                className="w-56 rounded-md border px-3 py-1.5 text-sm"
+              />
             </div>
-
-            <div className="rounded-xl border bg-white p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Motivos de perda
-              </h2>
-              <div className="mt-4 space-y-2 text-sm">
-                {Object.keys(metrics.lostByReason).length === 0 ? (
-                  <p className="text-muted-foreground">Nenhuma perda registrada.</p>
-                ) : (
-                  Object.entries(metrics.lostByReason)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => (
-                      <div key={k} className="flex items-center justify-between">
-                        <span className="capitalize">{k}</span>
-                        <span className="font-semibold">{v}</span>
-                      </div>
-                    ))
-                )}
-              </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2">ABC</th>
+                    <th className="px-3 py-2">Produto</th>
+                    <th className="px-3 py-2">Categoria</th>
+                    <th className="px-3 py-2 text-right">Qtd</th>
+                    <th className="px-3 py-2 text-right">Receita</th>
+                    <th className="px-3 py-2 text-right">Margem</th>
+                    <th className="px-3 py-2 text-right">Estoque</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtra(dados.por_produto || [], ['produto', 'sku']).map((p: any, i: number) => (
+                    <tr key={i} className="border-t">
+                      <td className="px-3 py-1.5">
+                        <Pill
+                          label={p.curva_abc}
+                          className={
+                            p.curva_abc === 'A'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : p.curva_abc === 'B'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-600'
+                          }
+                        />
+                      </td>
+                      <td className="max-w-[280px] truncate px-3 py-1.5">{p.produto}</td>
+                      <td className="px-3 py-1.5 capitalize text-slate-600">{p.categoria}</td>
+                      <td className="px-3 py-1.5 text-right">{p.qtd}</td>
+                      <td className="px-3 py-1.5 text-right font-medium">{brl(p.receita)}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        {p.margem_pct !== null ? `${p.margem_pct}%` : '—'}
+                      </td>
+                      <td className="px-3 py-1.5 text-right text-slate-500">{p.estoque_atual}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </div>
-
-          <div className="overflow-hidden rounded-xl border bg-white">
-            <div className="flex items-center justify-between border-b px-4 py-3">
-              <h2 className="text-sm font-semibold">Pedidos do período</h2>
-              <span className="text-xs text-muted-foreground">{metrics.count} registros</span>
-            </div>
-            {filteredOrders.slice(0, 15).map((o) => (
-              <Row key={o.id}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">{o.code || 'Pedido'}</p>
-                    <Pill
-                      label={labelOf(ORDER_STATUS, o.status)}
-                      className={chipOf(ORDER_STATUS, o.status)}
-                    />
-                  </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {o.expand?.contact?.name || contactById[o.contact]?.name || 'Cliente'} ·{' '}
-                    {nameOf(o.owner)} · {labelOf(CHANNELS, o.channel)}
-                  </p>
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  {fmtDate(o.placed_at || o.created)}
-                </span>
-                <span className="font-semibold">{brl(netOf(o))}</span>
-              </Row>
-            ))}
           </div>
         </>
-      )}
+      ) : null}
+
+      {/* ---------- VENDE / ENCALHA ---------- */}
+      {aba === 'vende_encalha' && dados ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+              <p className="text-xs uppercase tracking-wide text-rose-700">Encalhado</p>
+              <p className="text-lg font-semibold text-rose-800">{dados.resumo?.encalhado || 0}</p>
+              <p className="text-xs text-rose-700">{brl(dados.valor_parado_custo)} a custo</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Vendendo</p>
+              <p className="text-lg font-semibold text-emerald-600">{dados.resumo?.vende || 0}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Vendeu e zerou
+              </p>
+              <p className="text-lg font-semibold">{dados.resumo?.vendeu_zerou || 0}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Sem estoque nem venda
+              </p>
+              <p className="text-lg font-semibold text-slate-500">
+                {dados.resumo?.sem_estoque_sem_venda || 0}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="flex items-center gap-2 font-medium">
+              <TrendingDown className="h-4 w-4" />
+              {brl(dados.valor_parado_custo)} parados em estoque que nunca vendeu
+            </p>
+            <p className="mt-1 text-amber-800">
+              A preço de venda são {brl(dados.valor_parado_venda)}. Ordenados pelo maior valor
+              parado — o topo da lista é onde está mais dinheiro dormindo.
+            </p>
+          </div>
+
+          <div className="rounded-xl border bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+              <h2 className="font-semibold">Produtos</h2>
+              <input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar produto ou SKU"
+                className="w-56 rounded-md border px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div className="max-h-[520px] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2">Classe</th>
+                    <th className="px-3 py-2">Produto</th>
+                    <th className="px-3 py-2 text-right">Vendido</th>
+                    <th className="px-3 py-2 text-right">Estoque</th>
+                    <th className="px-3 py-2 text-right">Valor parado</th>
+                    <th className="px-3 py-2">App</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtra(dados.itens || [], ['produto', 'sku'])
+                    .slice(0, 300)
+                    .map((p: any, i: number) => (
+                      <tr key={i} className="border-t">
+                        <td className="px-3 py-1.5">
+                          <Pill
+                            label={p.classe.replace(/_/g, ' ')}
+                            className={
+                              p.classe === 'encalhado'
+                                ? 'bg-rose-100 text-rose-700'
+                                : p.classe === 'vende'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-slate-100 text-slate-600'
+                            }
+                          />
+                        </td>
+                        <td className="max-w-[300px] truncate px-3 py-1.5">{p.produto}</td>
+                        <td className="px-3 py-1.5 text-right">{p.qtd_vendida}</td>
+                        <td className="px-3 py-1.5 text-right">{p.estoque}</td>
+                        <td className="px-3 py-1.5 text-right font-medium">
+                          {p.valor_estoque > 0 ? brl(p.valor_estoque) : '—'}
+                        </td>
+                        <td className="px-3 py-1.5 text-center">
+                          {p.no_app ? <span className="text-emerald-600">✓</span> : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+              Mostrando até 300 linhas. O CSV traz todas as {(dados.itens || []).length}.
+            </p>
+          </div>
+        </>
+      ) : null}
+
+      {/* ---------- CONVERSAO ---------- */}
+      {aba === 'conversao' && dados ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Pedidos válidos
+              </p>
+              <p className="text-lg font-semibold">{dados.totais?.pedidos_validos}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Receita</p>
+              <p className="text-lg font-semibold">{brl(dados.totais?.receita)}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Ticket médio</p>
+              <p className="text-lg font-semibold">{brl(dados.totais?.ticket_medio)}</p>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-xs uppercase tracking-wide text-amber-700">Cancelamento</p>
+              <p className="text-lg font-semibold text-amber-800">
+                {dados.totais?.taxa_cancelamento_pct}%
+              </p>
+              <p className="text-xs text-amber-700">{brl(dados.totais?.receita_cancelada)}</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border bg-white p-5">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <TrendingUp className="h-4 w-4" />
+              Por vendedor
+            </h2>
+            <div className="mt-3 space-y-2">
+              {(dados.por_vendedor || []).map((v: any) => (
+                <div key={v.vendedor} className="rounded-lg border px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">
+                      {v.vendedor === 'sem_vendedor' ? 'Sem vendedor' : v.vendedor}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {v.pedidos} pedidos · {brl(v.valor)} · ticket {brl(v.ticket_medio)}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${v.pct_entregue >= 95 ? 'bg-emerald-500' : v.pct_entregue >= 80 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                        style={{ width: `${v.pct_entregue}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {v.pct_entregue}% entregue
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="font-semibold">Por status</h2>
+              <div className="mt-2 space-y-1 text-sm">
+                {Object.entries(dados.por_status || {})
+                  .sort((a: any, b: any) => b[1].qtd - a[1].qtd)
+                  .map(([st, v]: any) => (
+                    <div key={st} className="flex justify-between">
+                      <span className="capitalize text-slate-600">{st}</span>
+                      <span className="font-medium">
+                        {v.qtd} · {brl(v.valor)}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+            <div className="rounded-xl border bg-white p-5">
+              <h2 className="font-semibold">Por segmento</h2>
+              <div className="mt-2 space-y-1 text-sm">
+                {Object.entries(dados.por_segmento || {}).map(([sg, v]: any) => (
+                  <div key={sg} className="flex justify-between">
+                    <span className="capitalize text-slate-600">{sg}</span>
+                    <span className="font-medium">
+                      {v.qtd} · {brl(v.valor)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {/* ---------- RECOMPRA ---------- */}
+      {aba === 'recompra' && dados ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Clientes com compra
+              </p>
+              <p className="text-lg font-semibold">{dados.resumo?.clientes_com_compra}</p>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-xs uppercase tracking-wide text-amber-700">Taxa de recompra</p>
+              <p className="text-lg font-semibold text-amber-800">
+                {dados.resumo?.taxa_recompra_pct}%
+              </p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Compraram 1×</p>
+              <p className="text-lg font-semibold">{dados.resumo?.compraram_uma_vez}</p>
+            </div>
+            <div className="rounded-xl border bg-white p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Gasto médio</p>
+              <p className="text-lg font-semibold">{brl(dados.resumo?.gasto_medio_cliente)}</p>
+            </div>
+          </div>
+
+          {dados.resumo?.taxa_recompra_pct < 20 ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              <p className="flex items-center gap-2 font-medium">
+                <Repeat className="h-4 w-4" />
+                Recompra de {dados.resumo?.taxa_recompra_pct}% — o problema central do negócio
+              </p>
+              <p className="mt-1">
+                {dados.resumo?.compraram_uma_vez} de {dados.resumo?.clientes_com_compra} clientes
+                compraram uma vez e nunca voltaram. É sobre isso que a agenda, as campanhas e o
+                cashback trabalham.
+              </p>
+            </div>
+          ) : null}
+
+          <div className="rounded-xl border bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+              <h2 className="font-semibold">Clientes por número de compras</h2>
+              <input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar cliente"
+                className="w-56 rounded-md border px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div className="max-h-[520px] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2">Cliente</th>
+                    <th className="px-3 py-2 text-right">Compras</th>
+                    <th className="px-3 py-2 text-right">Total gasto</th>
+                    <th className="px-3 py-2 text-right">Ticket</th>
+                    <th className="px-3 py-2">Última</th>
+                    <th className="px-3 py-2 text-right">Dias sem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtra(dados.clientes || [], ['cliente']).map((c: any, i: number) => (
+                    <tr key={i} className="border-t">
+                      <td className="max-w-[240px] truncate px-3 py-1.5">{c.cliente}</td>
+                      <td className="px-3 py-1.5 text-right font-medium">{c.pedidos}</td>
+                      <td className="px-3 py-1.5 text-right">{brl(c.total_gasto)}</td>
+                      <td className="px-3 py-1.5 text-right">{brl(c.ticket_medio)}</td>
+                      <td className="px-3 py-1.5 text-slate-600">{c.ultima_compra}</td>
+                      <td className="px-3 py-1.5 text-right text-slate-500">
+                        {c.dias_sem_comprar}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      <p className="text-xs text-muted-foreground">
+        Todo relatório tem botão <strong>Baixar CSV</strong> — abre no Excel com acento correto e
+        separador de ponto e vírgula.
+      </p>
     </div>
   )
-}
-
-function labelMonth(key: string) {
-  const [y, m] = key.split('-')
-  if (!y || !m) return key
-  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('pt-BR', {
-    month: 'short',
-    year: '2-digit',
-  })
 }
