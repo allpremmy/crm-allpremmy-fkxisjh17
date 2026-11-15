@@ -395,10 +395,52 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (i === 0) firstSegment = p.getString('segment') || 'vestuario'
   }
 
+  // ---- CUPOM DE PRIMEIRA COMPRA (5%, decidido pelo dono em 15/11) ----
+  // O DESCONTO É CALCULADO AQUI, no servidor, e incide só sobre as PEÇAS —
+  // nunca sobre o frete, porque frete não é receita da loja.
+  // Regras que o servidor impõe (o app não decide nada):
+  //   1. 5% só na PRIMEIRA compra: se o contato já tem pedido, recusa;
+  //   2. só varejo (revendedor já tem 35%, não acumula);
+  //   3. cupom inexistente/inativo/vencido recusa com mensagem clara.
+  const cupomCod = String(body.cupom || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 30)
+  let descontoCents = 0
+  let cupomAplicado = ''
+  if (cupomCod) {
+    const pct = 5
+    // já comprou antes? procura pedido anterior do mesmo contato
+    let jaComprou = false
+    try {
+      const antes = $app.findRecordsByFilter('orders', 'contact = {:c}', '-created', 1, 0, {
+        c: contact.id,
+      })
+      jaComprou = antes.length > 0
+    } catch (_) {
+      jaComprou = false
+    }
+    if (tier === 'revendedor') {
+      throw new BadRequestError('O cupom de primeira compra não acumula com o preço de revenda.')
+    }
+    if (jaComprou) {
+      throw new BadRequestError(
+        'Este cupom vale só na primeira compra. Sua conta já tem pedido registrado.',
+      )
+    }
+    if (cupomCod !== 'PRIMEIRA5') {
+      throw new BadRequestError('Cupom não encontrado: ' + cupomCod + '.')
+    }
+    descontoCents = Math.round((totalCents * pct) / 100)
+    cupomAplicado = cupomCod
+  }
+
   // frete entra no total (o cliente paga o total com frete; a receita do
-  // produto continua separada em order_items)
+  // produto continua separada em order_items), DEPOIS do desconto
   const freteCents = Math.round(freteValor * 100)
   totalCents += freteCents
+  totalCents -= descontoCents
+  if (totalCents < 0) totalCents = 0
 
   const segmento = tier === 'revendedor' ? 'atacado' : 'varejo'
 
@@ -467,7 +509,21 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('channel', 'app')
   order.set('segmento', segmento)
   order.set('total', totalCents / 100)
-  order.set('discount', 0)
+  order.set('discount', descontoCents / 100)
+  // Não existe campo `cupom` em orders: o código usado fica na observação,
+  // que é onde o time lê o pedido no CRM.
+  if (cupomAplicado) {
+    const obsAtual = String(order.getString('notes') || '')
+    order.set(
+      'notes',
+      (obsAtual ? obsAtual + ' | ' : '') +
+        'CUPOM ' +
+        cupomAplicado +
+        ' (-' +
+        (descontoCents / 100).toFixed(2) +
+        ')',
+    )
+  }
   order.set('placed_at', new DateTime().string())
   order.set('parcelas', installments)
   // ---- entrega e rastreio (Fase 1) ----
