@@ -203,9 +203,25 @@ routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
       .sort(function (a, b) {
         return (b.getFloat('price') || 0) - (a.getFloat('price') || 0)
       })
+    // EFEITO COLATERAL da ordenação por preço (visto na captura de 15/11): os
+    // 10 primeiros eram a MESMA calça de alfaiataria em cores diferentes. A
+    // prateleira deve mostrar VARIEDADE — um modelo de cada, nunca 10 cores da
+    // mesma peça. Agrupa pelo SKU-base (CLAF0010-2 e CLAF0010-3 são o mesmo
+    // modelo) e fica com a cor de maior estoque.
+    const skuBase = function (sku) {
+      const t = String(sku || '').trim()
+      if (!t) return t
+      const m = /^(.*?)-\d{1,3}$/.exec(t)
+      return m ? m[1] : t
+    }
+    const jaTemModelo = {}
     const listaDestaque = []
     for (let k = 0; k < destaque.length && listaDestaque.length < 10; k++) {
-      listaDestaque.push(soPreco(destaque[k]))
+      const r = destaque[k]
+      const base = skuBase(r.getString('sku')) || r.getString('name')
+      if (jaTemModelo[base]) continue
+      jaTemModelo[base] = true
+      listaDestaque.push(soPreco(r))
     }
     out.push({
       tipo: 'prateleira',
