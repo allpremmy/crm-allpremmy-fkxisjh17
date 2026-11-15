@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T05:40:55.250Z",
+  "generatedAt": "2026-11-15T13:56:54.943Z",
   "collections": [
     {
       "name": "users",
@@ -493,6 +493,27 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "erp_source",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "tiny",
+            "bling",
+            "omie",
+            "shopify",
+            "bagy",
+            "manual",
+            "outro"
+          ]
+        },
+        {
+          "name": "erp_ref",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -504,7 +525,8 @@
         "CREATE INDEX idx_contacts_last_purchase ON contacts (last_purchase_at)",
         "CREATE INDEX idx_contacts_tiny ON contacts (tiny_id)",
         "CREATE INDEX idx_contacts_rfm ON contacts (rfm_segmento)",
-        "CREATE INDEX idx_contacts_ultima ON contacts (ultima_compra)"
+        "CREATE INDEX idx_contacts_ultima ON contacts (ultima_compra)",
+        "CREATE INDEX idx_contacts_erp ON contacts (erp_source, erp_ref)"
       ]
     },
     {
@@ -785,6 +807,27 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "erp_source",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "tiny",
+            "bling",
+            "omie",
+            "shopify",
+            "bagy",
+            "manual",
+            "outro"
+          ]
+        },
+        {
+          "name": "erp_ref",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -792,7 +835,8 @@
         "CREATE INDEX idx_products_tiny ON products (tiny_id)",
         "CREATE INDEX idx_products_segment ON products (segment)",
         "CREATE INDEX idx_products_no_app ON products (no_app)",
-        "CREATE INDEX idx_products_busca ON products (busca_texto)"
+        "CREATE INDEX idx_products_busca ON products (busca_texto)",
+        "CREATE INDEX idx_products_erp ON products (erp_source, erp_ref)"
       ]
     },
     {
@@ -1521,6 +1565,27 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "erp_source",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "tiny",
+            "bling",
+            "omie",
+            "shopify",
+            "bagy",
+            "manual",
+            "outro"
+          ]
+        },
+        {
+          "name": "erp_ref",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1531,7 +1596,8 @@
         "CREATE INDEX idx_orders_canal_fechamento ON orders (canal_fechamento)",
         "CREATE INDEX idx_orders_pagamento ON orders (pagamento_id)",
         "CREATE INDEX idx_orders_pag_status ON orders (pagamento_status)",
-        "CREATE INDEX idx_orders_status_sync ON orders (status_synced_at)"
+        "CREATE INDEX idx_orders_status_sync ON orders (status_synced_at)",
+        "CREATE INDEX idx_orders_erp ON orders (erp_source, erp_ref)"
       ]
     },
     {
@@ -4977,6 +5043,116 @@
       "indexes": [
         "CREATE INDEX idx_webhook_origem ON webhook_log (origem)",
         "CREATE INDEX idx_webhook_evento ON webhook_log (evento)"
+      ]
+    },
+    {
+      "name": "erp_connections",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"admin\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "erp",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "tiny",
+            "bling",
+            "omie",
+            "shopify",
+            "bagy",
+            "outro"
+          ]
+        },
+        {
+          "name": "apelido",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "ativo",
+            "sem_token",
+            "token_vencido",
+            "erro",
+            "desativado"
+          ]
+        },
+        {
+          "name": "principal",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "api_versao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "token_expira_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ultima_sync",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ultimo_erro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registros_sincronizados",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate"
+          ]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_erp_connections_erp ON erp_connections (erp)"
       ]
     }
   ]
