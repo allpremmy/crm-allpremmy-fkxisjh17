@@ -222,8 +222,8 @@ export default function MeuPainel() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           label="Vendido no mês"
-          value={brl(m.valor > 0 ? m.vendido : p.mes.pedidos ? m.vendido : 0)}
-          hint={`${p.mes.pedidos} pedido(s)`}
+          value={brl(m.vendido)}
+          hint={`${p.mes.pedidos} pedido(s) · ${p.mes.pecas} peça(s)`}
           tone="good"
         />
         <KpiCard
