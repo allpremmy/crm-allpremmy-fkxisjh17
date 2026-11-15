@@ -103,7 +103,16 @@ routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
       },
     }
 
-    // produtos: os escolhidos à mão ou, se vazio, pelo filtro automático
+    // BANNER e VIDEO não têm produtos: são arte de campanha. Carregar 12
+    // produtos aqui era trabalho jogado fora (a home recebia 12 ids que a tela
+    // não desenha) e ainda escondia as prateleiras, porque a condição do
+    // fallback era "vitrine vazia".
+    if (tipo === 'banner' || tipo === 'video') {
+      bloco.produtos = []
+      out.push(bloco)
+      continue
+    }
+
     const escolhidos = b.getStringSlice('produtos')
     const limite = b.getInt('limite') || 12
     const lista = []
@@ -138,10 +147,15 @@ routerAdd('GET', '/backend/v1/app/vitrine', (e) => {
     out.push(bloco)
   }
 
-  // ---- fallback: se o dono ainda não configurou vitrine, o app não fica
-  // vazio. Monta três prateleiras automáticas (novidades, mais baratos,
-  // perfumaria), que é melhor que abrir numa grade sem hierarquia.
-  if (!out.length) {
+  // ---- fallback e COMPLEMENTO ----
+  // O app não pode abrir só com banner: o cliente rola duas telas de campanha e
+  // não vê produto nenhum. A regra passou a ser: se NENHUM bloco traz
+  // prateleira de produto, as automáticas entram depois dos banners. Assim a
+  // home sempre tem campanha no topo E produto para comprar.
+  const temPrateleira = out.some(function (b) {
+    return b.produtos && b.produtos.length > 0
+  })
+  if (!temPrateleira) {
     const montar = function (titulo, filtro, limite) {
       const lista = []
       const ordenados = vivos.slice().sort(function (x, y) {
