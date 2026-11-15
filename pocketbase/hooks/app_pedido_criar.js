@@ -63,20 +63,22 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   if (entregaTipo === 'retirada') {
     freteServico = 'Retirar na loja'
     fretePrazo = 1
-    const lojaId = String(delivery.store_unit || '').trim()
+    // A loja vem como `store_unit` (web) ou `store_id` (app nativo): aceitar os
+    // dois. Antes só `store_unit` era lido e o pedido do nativo perdia a loja.
+    const lojaId = String(delivery.store_unit || delivery.store_id || '').trim()
+    // O campo da coleção é `ativa` (não `ativo`): com o nome errado a consulta
+    // estourava e a loja escolhida caía no fallback — todo pedido de retirada
+    // chegava ao CRM sem loja definida.
     if (lojaId) {
       try {
         const l = $app.findRecordById('store_units', lojaId)
-        if (l.getBool('ativo')) lojaRetirada = l
+        if (l.getBool('ativa') && l.getBool('retirada')) lojaRetirada = l
       } catch (_) {
         lojaRetirada = null
       }
     }
     if (!lojaRetirada) {
-      try {
-        const ativas = $app.findRecordsByFilter('store_units', 'ativo = true', 'nome', 1, 0)
-        if (ativas.length) lojaRetirada = ativas[0]
-      } catch (_) {}
+      throw new BadRequestError('Escolha a loja onde vai retirar o pedido.')
     }
   } else {
     if (cepDig.length !== 8) {
@@ -568,6 +570,16 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
         ((descontoCents - comboDescontoCents) / 100).toFixed(2).replace('.', ','),
     )
   }
+  if (entregaTipo === 'retirada') {
+    msgLines.push(
+      'RETIRADA NA LOJA (ate 24h): ' +
+        (lojaRetirada
+          ? lojaRetirada.getString('nome') + ' — ' + lojaRetirada.getString('endereco')
+          : 'loja a confirmar'),
+    )
+  } else if (freteServico) {
+    msgLines.push('Entrega: ' + freteServico + ' — envio hoje')
+  }
   msgLines.push('Total: R$ ' + totalFmt)
   msgLines.push('Preferencia de pagamento: ' + (method === 'whatsapp' ? 'a combinar' : method))
   msgLines.push('')
@@ -608,6 +620,12 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       frete_prazo: fretePrazo,
       servico: freteServico,
       loja: lojaRetirada ? lojaRetirada.getString('nome') : null,
+      // a promessa logística do app é UMA: retirada em até 24h. A entrega por
+      // transportadora o vendedor não promete prazo, só "envio hoje".
+      instrucao:
+        entregaTipo === 'retirada'
+          ? 'Retirada em até 24h. Avisamos no WhatsApp quando estiver pronto.'
+          : 'Enviamos hoje. O prazo dos Correios/transportadora não é prometido pela loja.',
     },
     rastreio_url: '/backend/v1/app/pedidos/' + code,
     payment: {
