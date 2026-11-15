@@ -61,7 +61,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   }
 
   if (entregaTipo === 'retirada') {
-    freteServico = 'Retirada na loja'
+    freteServico = 'Retirar na loja'
+    fretePrazo = 1
     const lojaId = String(delivery.store_unit || '').trim()
     if (lojaId) {
       try {
@@ -81,9 +82,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (cepDig.length !== 8) {
       throw new BadRequestError('Informe um CEP valido para a entrega.')
     }
-    // A coleção certa é `shipping_settings` (é a que a tela Frete do CRM usa e
-    // a que o endpoint /app/frete lê). Eu tinha escrito `frete_config`, que não
-    // existe — o cfg vinha null e todo pedido morria em "Frete indisponivel".
+    // A coleção certa é `shipping_settings` — é a que a tela Frete do CRM grava
+    // e a que o endpoint /app/frete lê.
     let cfg = null
     try {
       cfg = $app.findFirstRecordByFilter('shipping_settings', 'id != ""', {})
@@ -92,6 +92,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     }
     if (!cfg) throw new BadRequestError('Frete indisponivel no momento.')
 
+    // Peso e medidas REAIS dos itens. Os campos do catálogo são em português
+    // (peso_kg/altura_cm/largura_cm/comprimento_cm) — usar os nomes em inglês
+    // derrubava a rota com 500.
     let pesoTotal = 0
     let altura = 0
     let largura = 0
@@ -105,9 +108,6 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       } catch (_) {
         continue
       }
-      // NOMES CERTOS dos campos do catálogo (o importador do Tiny grava em
-      // português). Eu tinha usado weight_kg/height_cm — campo inexistente faz
-      // getFloat estourar e derrubava a rota inteira com 500.
       let peso = pi.getFloat('peso_kg')
       if (!peso || peso <= 0) peso = 0.3
       pesoTotal += peso * qtys[i]
@@ -124,8 +124,7 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     if (largura <= 0) largura = 17
     if (comprimento <= 0) comprimento = 28
 
-    // O valor gravado na tela é 'melhor_envio' (com underscore). Comparar com
-    // 'melhorenvio' nunca casava e o pedido caía em "não foi possível calcular".
+    // O valor gravado na tela é 'melhor_envio' (com underscore).
     const provedorBruto = String(cfg.getString('provedor') || 'superfrete')
       .trim()
       .toLowerCase()
@@ -134,22 +133,28 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
         ? 'melhorenvio'
         : provedorBruto
     const token = String(cfg.getString('token') || '')
+    const cepOrigem = String(cfg.getString('cep_origem') || '').replace(/\D/g, '')
     if (!token) throw new BadRequestError('Frete indisponivel no momento.')
     order_provedor_frete = provedor
 
+    const userAgentFrete =
+      cfg.getString('user_agent') || 'AllPremmyCRM/1.0 (contato@allpremmy.com.br)'
+    const sandbox = cfg.getBool('sandbox')
+
     let cotacao = null
     if (provedor === 'superfrete') {
+      const base = sandbox ? 'https://sandbox.superfrete.com' : 'https://api.superfrete.com'
       const resp = $http.send({
-        url: 'https://api.superfrete.com/api/v0/calculator',
+        url: base + '/api/v0/calculator',
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + token,
           'Content-Type': 'application/json',
           Accept: 'application/json',
-          'User-Agent': 'AllPremmy-App/1.0 (contato@allpremmy.com.br)',
+          'User-Agent': userAgentFrete,
         },
         body: JSON.stringify({
-          from: { postal_code: String(cfg.getString('cep_origem') || '') },
+          from: { postal_code: cepOrigem },
           to: { postal_code: cepDig },
           package: {
             height: Math.ceil(altura),
@@ -184,10 +189,10 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
           Authorization: 'Bearer ' + token,
           'Content-Type': 'application/json',
           Accept: 'application/json',
-          'User-Agent': 'AllPremmy-App/1.0 (contato@allpremmy.com.br)',
+          'User-Agent': userAgentFrete,
         },
         body: JSON.stringify({
-          from: { postal_code: String(cfg.getString('cep_origem') || '') },
+          from: { postal_code: cepOrigem },
           to: { postal_code: cepDig },
           package: {
             height: Math.ceil(altura),
@@ -252,7 +257,6 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       throw new BadRequestError('Produto indisponivel no catalogo.')
     }
     if (!p.getBool('active')) throw new BadRequestError('Produto fora de linha.')
-    // TRAVA: so vende o que esta publicado no app
     if (!p.getBool('no_app')) throw new BadRequestError('Produto indisponivel no app.')
     if (p.getFloat('stock') < qtys[i]) {
       throw new BadRequestError('Estoque insuficiente para ' + p.getString('name') + '.')
@@ -265,8 +269,6 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       throw new BadRequestError('Escolha o tamanho de ' + p.getString('name') + '.')
     }
     const baseCents = Math.round(p.getFloat('price') * 100)
-    // MESMA REGRA DO CATALOGO (app_catalogo.js): 35% de desconto, mas nunca
-    // abaixo de custo * 1,25 (piso de 20% de margem bruta).
     let unitCents = baseCents
     if (tier === 'revendedor') {
       unitCents = Math.round((baseCents * 65) / 100)
@@ -331,15 +333,17 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     const pct = 5
     // Já comprou antes? OLHA PELO TELEFONE: o contato só é criado mais abaixo e
     // usar `contact.id` aqui estourava ReferenceError dentro do try, então o
-    // "já comprou" sempre dava falso — o cupom podia ser reusado.
+    // "já comprou" dava SEMPRE falso — o cupom podia ser reusado.
     let jaComprou = false
     try {
-      const dig = String(customer.phone || '').replace(/\D/g, '')
-      if (dig) {
-        const c = $app.findFirstRecordByFilter('contacts', 'phone_digits = {:d}', { d: dig })
-        if (c) {
+      const digC = String(customer.phone || '').replace(/\D/g, '')
+      if (digC) {
+        const cExist = $app.findFirstRecordByFilter('contacts', 'phone_digits = {:d}', {
+          d: digC,
+        })
+        if (cExist) {
           const antes = $app.findRecordsByFilter('orders', 'contact = {:c}', '-created', 1, 0, {
-            c: c.id,
+            c: cExist.id,
           })
           jaComprou = antes.length > 0
         }
@@ -375,10 +379,6 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   const segmento = tier === 'revendedor' ? 'atacado' : 'varejo'
 
   // ---- FLUXO DE PRESENTE (Fase 3) ----
-  // Presente não é só "mensagem bonita": muda a operação. Quem recebe não deve
-  // ver o preço, então o pedido precisa sair marcado para o time não mandar a
-  // nota com valor dentro da caixa. Embalagem é cobrada à parte ou brinde,
-  // decisão do dono — aqui só registramos a escolha.
   const presente = body.presente && typeof body.presente === 'object' ? body.presente : null
   const ehPresente = !!(presente && presente.ativo)
   const mensagemPresente = ehPresente ? String(presente.mensagem || '').slice(0, 300) : ''
@@ -441,41 +441,14 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   order.set('code', code)
   order.set('contact', contact.id)
   order.set('channel', 'app')
-  order.set('stage', 'ganho')
   order.set('status', 'pendente')
   order.set('segmento', segmento)
   if (userRec) order.set('owner', userRec.id)
-  order.set('value', totalCents / 100)
   order.set('total', totalCents / 100)
   order.set('discount', descontoCents / 100)
-  order.set('pagamento', method)
-  if (comboConjuntos > 0 || cupomAplicado) {
-    const partesObs = []
-    if (comboConjuntos > 0) {
-      partesObs.push(
-        'COMBO 3x R$100 (' +
-          comboConjuntos +
-          ' conjunto(s), ' +
-          comboPecas +
-          ' pecas) -' +
-          (comboDescontoCents / 100).toFixed(2),
-      )
-    }
-    if (cupomAplicado) {
-      partesObs.push(
-        'CUPOM ' +
-          cupomAplicado +
-          ' (-' +
-          ((descontoCents - comboDescontoCents) / 100).toFixed(2) +
-          ')',
-      )
-    }
-    order.set('notes', partesObs.join(' | '))
-  }
+  order.set('forma_pagamento', method)
   order.set('placed_at', new Date().toISOString())
   order.set('parcelas', installments)
-
-  // ---- entrega e rastreio (Fase 1) ----
   order.set('entrega_tipo', entregaTipo)
   order.set('frete_valor', freteValor)
   order.set('frete_prazo', fretePrazo)
@@ -555,7 +528,6 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     deal.set('stage', 'ganho')
     deal.set('channel', 'app')
     deal.set('value', totalCents / 100)
-    deal.set('closed_at', new Date().toISOString())
     if (userRec) deal.set('owner', userRec.id)
     $app.save(deal)
   } catch (_) {}
@@ -600,12 +572,10 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   const whatsappUrl =
     'https://wa.me/' + storePhone + '?text=' + encodeURIComponent(msgLines.join('\n'))
 
-  // token do Mercado Pago: a tela do CRM grava em payment_settings (o dono
-  // troca sem depender de painel tecnico); o segredo do sistema e o fallback.
   let mpToken = $secrets.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
   try {
-    const cfg = $app.findFirstRecordByFilter('payment_settings', 'id != ""', {})
-    const fromCrm = cfg.getString('mp_access_token')
+    const cfgPag = $app.findFirstRecordByFilter('payment_settings', 'id != ""', {})
+    const fromCrm = cfgPag.getString('mp_access_token')
     if (fromCrm) mpToken = fromCrm
   } catch (_) {}
   const pagamentoStatus =
@@ -621,7 +591,11 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     pieces: pieces,
     installments: installments,
     desconto: descontoCents / 100,
-    combo: { conjuntos: comboConjuntos, pecas: comboPecas, economia: comboDescontoCents / 100 },
+    combo: {
+      conjuntos: comboConjuntos,
+      pecas: comboPecas,
+      economia: comboDescontoCents / 100,
+    },
     cupom: cupomAplicado,
     whatsapp_url: whatsappUrl,
     whatsapp_numero: storePhone,
