@@ -316,6 +316,9 @@ routerAdd('GET', '/backend/v1/crm/cupons/resumo', (e) => {
 
   const cupons = $app.findRecordsByFilter('cupons', '', '-created', 20000, 0)
 
+  // ---- lista dos cupons emitidos, com nome do cliente ----
+  const lista = []
+
   let emitidos = 0
   let usados = 0
   let ativos = 0
@@ -334,6 +337,31 @@ routerAdd('GET', '/backend/v1/crm/cupons/resumo', (e) => {
       if (exp && !exp.isZero() && exp.time().unix() * 1000 < Date.now()) vencidos++
       else ativos++
     }
+
+    if (lista.length < 100) {
+      let nome = ''
+      try {
+        const cid = c.getString('contact')
+        if (cid) nome = $app.findRecordById('contacts', cid).getString('name')
+      } catch (_) {}
+      const exp2 = c.getDateTime('expira_em')
+      const vencidoPorData = exp2 && !exp2.isZero() && exp2.time().unix() * 1000 < Date.now()
+      let stMostrar = st
+      if (stMostrar === 'ativo' && vencidoPorData) stMostrar = 'expirado'
+      lista.push({
+        id: c.id,
+        codigo: c.getString('codigo'),
+        cliente: nome,
+        regra: c.getString('regra'),
+        status: stMostrar,
+        desconto_pct: c.getFloat('desconto_pct'),
+        desconto_teto: c.getFloat('desconto_teto'),
+        emitido_em: String(c.getString('emitido_em')).slice(0, 10),
+        expira_em: String(c.getString('expira_em')).slice(0, 10),
+        usado_em: String(c.getString('usado_em')).slice(0, 10),
+        valor_desconto_aplicado: c.getFloat('valor_desconto_aplicado') || 0,
+      })
+    }
   }
 
   return e.json(200, {
@@ -348,5 +376,6 @@ routerAdd('GET', '/backend/v1/crm/cupons/resumo', (e) => {
     vencidos: vencidos,
     taxa_uso_pct: emitidos > 0 ? Math.round((usados / emitidos) * 1000) / 10 : 0,
     desconto_total_concedido: Math.round(descontoTotal * 100) / 100,
+    lista: lista,
   })
 })
