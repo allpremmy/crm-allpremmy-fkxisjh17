@@ -40,6 +40,7 @@ const NAV: NavItem[] = [
   { to: '/relatorios', label: 'Resultados', icon: TrendingUp },
   { to: '/funil', label: 'Funil', icon: Columns3 },
   { to: '/agenda', label: 'Agenda do dia', icon: CalendarCheck },
+  { to: '/meta-cliente', label: 'Meta: cliente em toda venda', icon: Target, adminOnly: true },
   { to: '/campanhas', label: 'Campanhas', icon: Megaphone, adminOnly: true },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
   { to: '/conversas', label: 'Conversas', icon: MessageCircle },
