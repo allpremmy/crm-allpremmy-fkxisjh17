@@ -16,6 +16,11 @@ routerAdd('GET', '/backend/v1/app/lojas', (e) => {
       horario: l.getString('horario'),
       observacao: l.getString('observacao'),
       retirada: l.getBool('retirada'),
+      // localizador (padrão Hering/Reserva): o cliente precisa saber ONDE e
+      // COMO chegar, não só que a loja existe
+      latitude: l.getFloat('latitude') || 0,
+      longitude: l.getFloat('longitude') || 0,
+      whatsapp: l.getString('whatsapp') || '',
     })
   }
   return e.json(200, { items: items })
