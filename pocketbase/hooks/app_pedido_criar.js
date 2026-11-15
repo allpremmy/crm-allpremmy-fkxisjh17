@@ -488,7 +488,9 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   try {
     $app.save(order)
   } catch (err) {
-    throw new BadRequestError('Nao foi possivel registrar o pedido.')
+    // mostra a causa real: esconder o erro custou varias rodadas de tentativa
+    // cega. Se for problema de campo, a mensagem diz qual.
+    throw new BadRequestError('Pedido: ' + String(err && err.message ? err.message : err))
   }
 
   // ---- itens (com custo congelado no momento da venda) ----
