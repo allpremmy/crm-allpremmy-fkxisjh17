@@ -105,12 +105,15 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
       } catch (_) {
         continue
       }
-      let peso = pi.getFloat('weight_kg')
+      // NOMES CERTOS dos campos do catálogo (o importador do Tiny grava em
+      // português). Eu tinha usado weight_kg/height_cm — campo inexistente faz
+      // getFloat estourar e derrubava a rota inteira com 500.
+      let peso = pi.getFloat('peso_kg')
       if (!peso || peso <= 0) peso = 0.3
       pesoTotal += peso * qtys[i]
-      const ah = pi.getFloat('height_cm') || 0
-      const la = pi.getFloat('width_cm') || 0
-      const co = pi.getFloat('length_cm') || 0
+      const ah = pi.getFloat('altura_cm') || 0
+      const la = pi.getFloat('largura_cm') || 0
+      const co = pi.getFloat('comprimento_cm') || 0
       if (ah > altura) altura = ah
       if (la > largura) largura = la
       if (co > comprimento) comprimento = co
