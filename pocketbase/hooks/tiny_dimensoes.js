@@ -249,6 +249,78 @@ routerAdd('POST', '/backend/v1/tiny/dimensoes', (e) => {
         gravouAlgo = true
       }
 
+      // ---- COR E TAMANHO a partir do nome do SKU ----
+      // O Tiny não devolve cor e tamanho em campo próprio para variação de
+      // roupa: eles estão no MEIO do nome, no padrão
+      //   "Calça sarja com elastano - AZUL MARINHO - 46"
+      //   "Gola Polo em V canelada linha Aruba Slim AllPremmy - PRETO - M"
+      // E `products.sizes` está vazio em 100% do catálogo, então o filtro de
+      // tamanho do app não tinha de onde ler. Aqui extrai os dois.
+      try {
+        const nomeProd = String(rec.getString('name') || '')
+        const partes = nomeProd.split(' - ')
+        if (partes.length >= 2) {
+          // o ÚLTIMO segmento é o tamanho (é a convenção do cadastro)
+          const ultimo = String(partes[partes.length - 1] || '')
+            .trim()
+            .toUpperCase()
+          const TAMS = [
+            'PP',
+            'P',
+            'M',
+            'G',
+            'GG',
+            'XGG',
+            'G1',
+            'G2',
+            'G3',
+            '36',
+            '37',
+            '38',
+            '39',
+            '40',
+            '41',
+            '42',
+            '43',
+            '44',
+            '45',
+            '46',
+            '47',
+            '48',
+            '49',
+            '50',
+            '51',
+            '52',
+            '53',
+            '54',
+            '55',
+            '56',
+            'UNICO',
+            'ÚNICO',
+            'U',
+          ]
+          if (TAMS.indexOf(ultimo) >= 0) {
+            const tamNorm = ultimo === 'ÚNICO' ? 'UNICO' : ultimo === 'U' ? 'UNICO' : ultimo
+            rec.set('sizes', [tamNorm])
+            // o penúltimo costuma ser a COR, quando existe
+            if (partes.length >= 3) {
+              const cor = String(partes[partes.length - 2] || '').trim()
+              const corUp = cor.toUpperCase()
+              const ehCor =
+                cor.length >= 3 &&
+                cor.length <= 30 &&
+                TAMS.indexOf(corUp) < 0 &&
+                !/^\d+$/.test(cor) &&
+                corUp !== 'MASCULINA' &&
+                corUp !== 'FEMININA'
+              if (ehCor && !String(rec.getString('colors') || '').trim()) {
+                rec.set('colors', cor.slice(0, 60))
+              }
+            }
+          }
+        }
+      } catch (_) {}
+
       // ---- marca e categoria viram tags de busca ----
       // Não sobrescreve tag que o dono já tenha posto à mão.
       try {

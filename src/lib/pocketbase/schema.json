@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T01:02:49.343Z",
+  "generatedAt": "2026-11-15T01:09:35.182Z",
   "collections": [
     {
       "name": "users",
@@ -4258,6 +4258,55 @@
         "CREATE INDEX idx_nps_status ON nps_surveys (status)",
         "CREATE INDEX idx_nps_classif ON nps_surveys (classificacao)",
         "CREATE INDEX idx_nps_respondido ON nps_surveys (respondido_em)"
+      ]
+    },
+    {
+      "name": "wishlist",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && owner = @request.auth.id",
+        "view": "@request.auth.id != \"\" && owner = @request.auth.id",
+        "create": "@request.auth.id != \"\" && @request.body.owner = @request.auth.id",
+        "update": "@request.auth.id != \"\" && owner = @request.auth.id",
+        "delete": "@request.auth.id != \"\" && owner = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "owner",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "product",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "products"
+        },
+        {
+          "name": "size",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "image_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_wishlist_unico ON wishlist (owner, product)",
+        "CREATE INDEX idx_wishlist_owner ON wishlist (owner)"
       ]
     }
   ]

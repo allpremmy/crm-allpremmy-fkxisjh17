@@ -40,19 +40,79 @@ routerAdd('GET', '/backend/v1/app/medidas', (e) => {
     })
   }
 
+  // ---- o que cada categoria ensina a medir ----
+  // Sem isso a tabela é um monte de número: o cliente não sabe que a coluna
+  // "cintura" da calça é medida com a peça fechada, deitada na mesa.
+  const instrucao = {
+    camiseta: [
+      'Pegue uma camiseta que já veste bem em você e deite na mesa, sem esticar.',
+      'Tórax: meça de axila a axila e MULTIPLIQUE POR 2.',
+      'Comprimento: do ombro até a barra.',
+      'Manga: da costura do ombro até o punho (manga longa).',
+      'Se ficou entre dois tamanhos, escolha o MAIOR para camiseta e o menor para corpo atlético.',
+    ],
+    camisa: [
+      'Use uma camisa que já veste bem, fechada e deitada na mesa.',
+      'Tórax: de axila a axila × 2 — é a medida que decide o caimento.',
+      'Comprimento: do ombro até a barra.',
+      'Manga: da costura do ombro até o punho.',
+      'Camisa social veste mais justa que camiseta: se estiver na dúvida, suba um tamanho.',
+    ],
+    calca: [
+      'Deite a calça fechada na mesa e alise o cós.',
+      'Cintura: meça o cós de ponta a ponta e MULTIPLIQUE POR 2.',
+      'Quadril: meça na parte mais larga, 20 cm abaixo do cós, × 2.',
+      'Comprimento: do cós até a barra, pela lateral.',
+      'A numeração é a mesma da cintura em cm: calça 42 tem cós de 84 cm.',
+    ],
+    bermuda: [
+      'Deite a bermuda fechada na mesa e alise o cós.',
+      'Cintura: meça o cós de ponta a ponta e MULTIPLIQUE POR 2.',
+      'Quadril: na parte mais larga, × 2.',
+      'Comprimento: do cós até a barra, pela lateral.',
+      'A numeração é a mesma da cintura em cm: bermuda 42 tem cós de 84 cm.',
+    ],
+    perfume: [
+      'Não é roupa: aqui "tamanho" é o VOLUME do frasco.',
+      '30 ml rende cerca de 300 borrifadas; 100 ml, cerca de 1.000.',
+      'Aplicar 2 borrifadas (pescoço e pulso) dura de 6 a 8 horas.',
+      'Fixação curta quase sempre é excesso de borrifada, não perfume fraco.',
+    ],
+  }
+
+  const comoMedirPorCategoria = {}
+  for (let i = 0; i < cats.length; i++) {
+    comoMedirPorCategoria[cats[i]] = instrucao[cats[i]] || [
+      'Deite a peça na mesa sem esticar e meça. Compare com uma peça que já veste bem.',
+    ]
+  }
+
+  // medida que identifica o caimento por categoria (o que o cliente compara)
+  const medidaPrincipal = {
+    camiseta: 'torax',
+    camisa: 'torax',
+    calca: 'cintura',
+    bermuda: 'cintura',
+    perfume: 'volume',
+  }
+
   return e.json(200, {
     categorias: cats,
     guias: porCategoria,
-    // o método que resolve a dúvida na prática
+    como_medir_por_categoria: comoMedirPorCategoria,
+    medida_principal: medidaPrincipal,
+    // o método geral, que serve de resumo no topo da tela
     como_medir: [
-      'Pegue uma camiseta (ou bermuda, calça) que já veste bem em você.',
-      'Deite ela numa mesa, sem esticar.',
-      'Meça de axila a axila e multiplique por 2: esse número é o seu tórax na peça.',
-      'Meça do ombro até a barra: é o comprimento.',
-      'Compare com a coluna "peça" da tabela. Se ficou entre dois tamanhos, escolha o maior.',
+      'Pegue uma peça que já veste bem em você.',
+      'Deite na mesa, sem esticar.',
+      'Meça com fita métrica e anote.',
+      'Compare com a coluna "peça" da tabela.',
+      'Se ficou entre dois tamanhos, escolha o maior.',
     ],
     aviso:
       'A medida da peça é sempre a da roupa deitada — não é a medida do corpo. É por isso que muita gente erra o tamanho comprando pela tabela do corpo.',
+    aviso_medidas:
+      'Tabela de modelagem padrao do vestuario masculino. Se a peca que voce receber ficar fora da medida, a troca e por nossa conta.',
   })
 })
 
