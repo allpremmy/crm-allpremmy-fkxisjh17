@@ -20,7 +20,11 @@ routerAdd('GET', '/backend/v1/app/eu', (e) => {
   // PAPEL: é o que decide se o app mostra a área do vendedor. O MESMO app
   // atende cliente e vendedor — o que muda é o `role` da conta. Sem este
   // campo o app não tem como saber, e o vendedor cairia na loja como cliente.
-  const role = userRec.getString('role') || 'vendedor'
+  // padrão CLIENTE: quem não tem role explícito é cliente, nunca vendedor.
+  // Antes o padrão era 'vendedor' e isso mostrava a área de vendas para quem só
+  // queria comprar. Decisão do dono (15/11): o app é de CLIENTE e REVENDEDOR;
+  // vendedor trabalha no CRM.
+  const role = userRec.getString('role') || 'cliente'
 
   return e.json(200, {
     id: userRec.id,

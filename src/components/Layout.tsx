@@ -23,6 +23,7 @@ import {
   Store,
   Target,
   TrendingUp,
+  Trophy,
   Truck,
   Undo2,
   Upload,
@@ -37,6 +38,7 @@ import { Button } from '@/components/ui/button'
 type NavItem = { to: string; label: string; icon: typeof BarChart3; adminOnly?: boolean }
 
 const NAV: NavItem[] = [
+  { to: '/meu-painel', label: 'Meu painel', icon: Trophy },
   { to: '/', label: 'Painel', icon: BarChart3 },
   { to: '/relatorios', label: 'Resultados', icon: TrendingUp },
   { to: '/funil', label: 'Funil', icon: Columns3 },
