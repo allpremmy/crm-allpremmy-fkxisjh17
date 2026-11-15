@@ -7,6 +7,11 @@
 routerAdd('GET', '/backend/v1/app/medidas', (e) => {
   const q = e.request.url.query()
   const categoria = String(q.get('categoria') || '').trim()
+  // `produto` é opcional: quando o app manda o id da peça que o cliente está
+  // olhando, a resposta prioriza a TABELA DAQUELE MODELO (a medida real da
+  // AllPremmy, lida da ficha no Tiny) em vez da tabela genérica da categoria.
+  // Isso resolve o caso da Gola Polo Aruba, que é slim e não segue a padrão.
+  const produtoId = String(q.get('produto') || '').trim()
 
   const filtro = categoria ? 'categoria = {:c}' : ''
   const params = categoria ? { c: categoria } : {}
@@ -38,6 +43,51 @@ routerAdd('GET', '/backend/v1/app/medidas', (e) => {
       },
       observacao: g.getString('observacao'),
     })
+  }
+
+  // ---- tabela do MODELO da peça aberta (prioridade máxima) ----
+  let modelo = null
+  if (produtoId) {
+    try {
+      const p = $app.findRecordById('products', produtoId)
+      const sku = String(p.getString('sku') || '').trim()
+      const m = /^(.*?)-(\d{1,3})$/.exec(sku)
+      const base = m ? m[1] : sku
+      if (base) {
+        const linhas = $app.findRecordsByFilter(
+          'size_guides',
+          'categoria = {:c}',
+          'ordem',
+          100,
+          0,
+          { c: 'modelo:' + base },
+        )
+        if (linhas.length) {
+          const tabela = []
+          for (let i = 0; i < linhas.length; i++) {
+            const g = linhas[i]
+            tabela.push({
+              tamanho: g.getString('tamanho'),
+              peca: {
+                torax_cm: g.getFloat('torax_cm') || null,
+                comprimento_cm: g.getFloat('comprimento_cm') || null,
+                manga_cm: g.getFloat('manga_cm') || null,
+              },
+              observacao: g.getString('observacao'),
+            })
+          }
+          modelo = {
+            sku_base: base,
+            nome: p.getString('name'),
+            categoria: p.getString('category'),
+            linhas: tabela,
+            origem: 'cadastro Tiny (medida oficial do modelo)',
+          }
+        }
+      }
+    } catch (_) {
+      modelo = null
+    }
   }
 
   // ---- o que cada categoria ensina a medir ----
@@ -99,6 +149,9 @@ routerAdd('GET', '/backend/v1/app/medidas', (e) => {
   return e.json(200, {
     categorias: cats,
     guias: porCategoria,
+    // quando existe, esta é a tabela que o app mostra PRIMEIRO: é a medida
+    // real da peça aberta, não a referência de mercado
+    modelo: modelo,
     como_medir_por_categoria: comoMedirPorCategoria,
     medida_principal: medidaPrincipal,
     // o método geral, que serve de resumo no topo da tela
