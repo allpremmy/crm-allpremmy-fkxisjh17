@@ -40,7 +40,9 @@ routerAdd('POST', '/backend/v1/crm/instagram/sincronizar', (e) => {
     // acha ou cria a conversa
     let conv = null
     try {
-      conv = $app.findFirstRecordByFilter('instagram_conversas', 'thread_id = {:t}', { t: threadId })
+      conv = $app.findFirstRecordByFilter('instagram_conversas', 'thread_id = {:t}', {
+        t: threadId,
+      })
     } catch (_) {
       conv = null
     }
@@ -115,7 +117,15 @@ routerAdd('POST', '/backend/v1/crm/instagram/sincronizar', (e) => {
   try {
     $app
       .logger()
-      .info('ig sync', 'conv', String(novasConv), 'atualizadas', String(atualizadas), 'msg', String(novasMsg))
+      .info(
+        'ig sync',
+        'conv',
+        String(novasConv),
+        'atualizadas',
+        String(atualizadas),
+        'msg',
+        String(novasMsg),
+      )
   } catch (_) {}
 
   return e.json(200, {
