@@ -144,6 +144,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     const sandbox = cfg.getBool('sandbox')
 
     let cotacao = null
+    // guarda TODAS as opcoes: e' delas que saio o servico que o cliente escolheu
+    let cotacoesTodas = []
     if (provedor === 'superfrete') {
       const base = sandbox ? 'https://sandbox.superfrete.com' : 'https://api.superfrete.com'
       const resp = $http.send({
@@ -169,7 +171,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
         }),
         timeout: 25,
       })
-      if (resp.statusCode >= 200 && resp.statusCode < 300 && resp.json) {
+      const stServ = resp.statusCode !== undefined ? resp.statusCode : resp.status
+      if (stServ >= 200 && stServ < 300 && resp.json) {
         const lista = resp.json
         if (Array.isArray(lista) && lista.length) {
           let melhor = null
@@ -178,6 +181,7 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
             const pr = Number(s.price)
             if (!pr || pr <= 0) continue
             if (s.error) continue
+            cotacoesTodas.push(s)
             if (!melhor || pr < Number(melhor.price)) melhor = s
           }
           if (melhor) cotacao = melhor
@@ -207,7 +211,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
         }),
         timeout: 25,
       })
-      if (resp.statusCode >= 200 && resp.statusCode < 300 && resp.json) {
+      const stME = resp.statusCode !== undefined ? resp.statusCode : resp.status
+      if (stME >= 200 && stME < 300 && resp.json) {
         const lista = resp.json
         if (Array.isArray(lista) && lista.length) {
           let melhor = null
@@ -216,6 +221,7 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
             const pr = Number(s.custom_price || s.price)
             if (!pr || pr <= 0) continue
             if (s.error) continue
+            cotacoesTodas.push(s)
             if (!melhor || pr < Number(melhor.custom_price || melhor.price)) melhor = s
           }
           if (melhor) cotacao = melhor
@@ -255,6 +261,38 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
           id: zona.id,
         }
         order_provedor_frete = 'tabela'
+      }
+    }
+
+    // ---- FRETE ESCOLHIDO PELO CLIENTE ----
+    // O checkout web agora mostra as opcoes e o cliente escolhe. Se ele mandou
+    // um servico, o servidor procura ESSE na recotacao em vez de pegar o mais
+    // barato — senao o cliente ve um preco na tela e o pedido grava outro.
+    const servicoPedido = String(delivery.servico || '').trim()
+    const servicoIdPedido = String(delivery.servico_id || '').trim()
+
+    if (servicoPedido || servicoIdPedido) {
+      // a cotacao completa fica em `cotacoes` quando o provedor devolve lista
+      const lista = cotacoesTodas && cotacoesTodas.length ? cotacoesTodas : null
+      if (lista) {
+        let achou = null
+        for (let ci = 0; ci < lista.length; ci++) {
+          const c = lista[ci]
+          const idC = String(c.id || '')
+          const nomeC = String(c.name || c.service || '')
+          if (servicoIdPedido && idC === servicoIdPedido) {
+            achou = c
+            break
+          }
+          if (
+            servicoPedido &&
+            (nomeC === servicoPedido || nomeC.toLowerCase() === servicoPedido.toLowerCase())
+          ) {
+            achou = c
+            break
+          }
+        }
+        if (achou) cotacao = achou
       }
     }
 
