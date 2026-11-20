@@ -70,12 +70,19 @@ routerAdd('GET', '/backend/v1/crm/tiny/sonda', (e) => {
   }
 
   const buscar = function (caminho) {
-    const r = $http.send({
-      url: 'https://api.tiny.com.br/public-api/v3' + caminho,
-      method: 'GET',
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-      timeout: 45,
-    })
+    let r = null
+    try {
+      r = $http.send({
+        url: 'https://api.tiny.com.br/public-api/v3' + caminho,
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+        timeout: 45,
+      })
+    } catch (err) {
+      return { status: 0, data: null, erro: 'excecao: ' + String(err).slice(0, 200) }
+    }
+    // o status vem em `status` em umas versoes e em `statusCode` em outras
+    const st = r.status !== undefined && r.status !== null ? r.status : r.statusCode
     let d = r.json
     if (!d && r.body) {
       try {
@@ -85,7 +92,11 @@ routerAdd('GET', '/backend/v1/crm/tiny/sonda', (e) => {
         d = null
       }
     }
-    return { status: r.status, data: d }
+    return {
+      status: st,
+      data: d,
+      corpo_bruto: d ? '' : String(r.body || '').slice(0, 300),
+    }
   }
 
   // ---- modo: produto unico ----
@@ -122,7 +133,9 @@ routerAdd('GET', '/backend/v1/crm/tiny/sonda', (e) => {
     return e.json(200, {
       ok: false,
       status: r.status,
+      erro_rede: r.erro || '',
       mensagem: r.data ? r.data.mensagem || 'sem itens' : 'sem corpo',
+      corpo_bruto: r.corpo_bruto || '',
     })
   }
 
