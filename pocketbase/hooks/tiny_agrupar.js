@@ -45,6 +45,14 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
       return x
     })
 
+  // filtro por categoria (ex.: calca, camiseta). Pedido do dono em 20/11:
+  // "vamos testar enviar todas as calcas como teste inicial"
+  const categoria = String(q.categoria || '')
+    .trim()
+    .toLowerCase()
+  // so modelos com estoque: evita agrupar peça que nao vende
+  const somenteComEstoque = String(q.com_estoque) === '1'
+
   // ---------- 1) token do Tiny, com renovacao ----------
   // O access_token do Tiny dura 4 horas. Sem renovar aqui, a rota devolve
   // "resposta vazia" quando ele expira — foi o que aconteceu no primeiro
@@ -146,6 +154,14 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
     if (paiDe) continue // ja e' filho: nao e' candidato
     const tipo = p.getString('tipo_variacao')
     if (tipo === 'V') continue
+    if (categoria) {
+      const cat = String(p.getString('category') || '').toLowerCase()
+      if (cat !== categoria) continue
+    }
+    if (somenteComEstoque) {
+      const est = p.getFloat('stock')
+      if (!(est > 0)) continue
+    }
     candidatos.push(p)
   }
 
