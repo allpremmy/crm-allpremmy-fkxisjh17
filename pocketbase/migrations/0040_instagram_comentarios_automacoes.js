@@ -82,7 +82,7 @@ migrate(
             { name: 'ligada', type: 'bool' },
             { name: 'texto', type: 'text', max: 900 },
             { name: 'ultima_execucao', type: 'date' },
-            { name: 'execucoes', type: 'number', min: 0, onlyInt: true },
+            { name: 'execucoes', type: 'number', min: 0 },
             { name: 'observacao', type: 'text', max: 500 },
             { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
             { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },

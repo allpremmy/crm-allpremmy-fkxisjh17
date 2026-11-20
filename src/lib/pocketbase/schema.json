@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T21:32:19.085Z",
+  "generatedAt": "2026-11-20T01:50:27.068Z",
   "collections": [
     {
       "name": "users",
@@ -834,6 +834,71 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "parent_tiny_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parent_sku",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "grade_chave",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "grade_valor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "grade_json",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tiny_variacao_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_modelo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "qtd_variacoes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "estoque_variacoes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo_variacao",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "P",
+            "V",
+            "N"
+          ]
         }
       ],
       "indexes": [
@@ -842,7 +907,9 @@
         "CREATE INDEX idx_products_segment ON products (segment)",
         "CREATE INDEX idx_products_no_app ON products (no_app)",
         "CREATE INDEX idx_products_busca ON products (busca_texto)",
-        "CREATE INDEX idx_products_erp ON products (erp_source, erp_ref)"
+        "CREATE INDEX idx_products_erp ON products (erp_source, erp_ref)",
+        "CREATE INDEX idx_products_parent ON products (parent_tiny_id)",
+        "CREATE INDEX idx_products_modelo ON products (is_modelo)"
       ]
     },
     {
