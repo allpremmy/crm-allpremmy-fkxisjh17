@@ -36,20 +36,80 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
   const offset = Math.max(0, parseInt(q.offset, 10) || 0)
   const dryRun = String(q.dry) === '1'
 
-  // ---------- 1) token do Tiny ----------
-  let token = ''
+  // ---------- 1) token do Tiny, com renovacao ----------
+  // O access_token do Tiny dura 4 horas. Sem renovar aqui, a rota devolve
+  // "resposta vazia" quando ele expira — foi o que aconteceu no primeiro
+  // teste (20 respostas vazias seguidas).
+  let authRec = null
   try {
-    const auth = $app.findFirstRecordByFilter('tiny_auth', 'id != ""', {})
-    token = String(auth.getString('access_token') || '')
+    authRec = $app.findFirstRecordByFilter('tiny_auth', 'id != ""', {})
   } catch (_) {
-    token = ''
+    authRec = null
   }
-  if (!token) {
+  if (!authRec || !authRec.getString('access_token')) {
     return e.json(200, {
       ok: false,
       motivo: 'sem_token_tiny',
       mensagem: 'Nao ha token do Tiny salvo. Va em Integracoes no CRM e conecte o Tiny novamente.',
     })
+  }
+
+  let token = String(authRec.getString('access_token'))
+  const clientId = $secrets.get('TINY_CLIENT_ID') || ''
+  const clientSecret = $secrets.get('TINY_CLIENT_SECRET') || ''
+
+  const exp = authRec.getDateTime('expires_at')
+  const precisaRenovar = exp && !exp.isZero() && exp.unix() * 1000 < Date.now() + 120000
+
+  if ((precisaRenovar || String(q.forcar_token) === '1') && clientId && clientSecret) {
+    try {
+      const r = $http.send({
+        url: 'https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/token',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body:
+          'grant_type=refresh_token&client_id=' +
+          encodeURIComponent(clientId) +
+          '&client_secret=' +
+          encodeURIComponent(clientSecret) +
+          '&refresh_token=' +
+          encodeURIComponent(authRec.getString('refresh_token')),
+        timeout: 30,
+      })
+      let rd = r.json
+      if (!rd && r.body) {
+        const txt = typeof r.body === 'string' ? r.body : new TextDecoder('utf-8').decode(r.body)
+        rd = JSON.parse(txt)
+      }
+      if (rd && rd.access_token) {
+        token = String(rd.access_token)
+        const exp2 = parseInt(rd.expires_in, 10) || 14400
+        authRec.set('access_token', token.slice(0, 4000))
+        if (rd.refresh_token) authRec.set('refresh_token', String(rd.refresh_token).slice(0, 4000))
+        authRec.set(
+          'expires_at',
+          new DateTime(new Date(Date.now() + (exp2 - 120) * 1000).toISOString()).string(),
+        )
+        authRec.set('last_refresh_at', new DateTime().string())
+        $app.save(authRec)
+      } else {
+        const msg = rd && rd.error_description ? String(rd.error_description) : 'refresh falhou'
+        return e.json(200, {
+          ok: false,
+          motivo: 'token_expirado',
+          mensagem:
+            'A conexao com o Tiny expirou (' +
+            msg.slice(0, 120) +
+            '). Va em Integracoes e clique em "Conectar Tiny" de novo.',
+        })
+      }
+    } catch (err) {
+      return e.json(200, {
+        ok: false,
+        motivo: 'refresh_erro',
+        mensagem: String(err).slice(0, 200),
+      })
+    }
   }
 
   // ---------- 2) candidatos a PAI ----------
@@ -111,22 +171,42 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
       dados = r.json || null
       if (!dados && r.body) {
         try {
-          dados = JSON.parse(new TextDecoder('utf-8').decode(r.body))
+          const txt = typeof r.body === 'string' ? r.body : new TextDecoder('utf-8').decode(r.body)
+          dados = JSON.parse(txt)
         } catch (_) {
           dados = null
         }
       }
-      if (r.status === 401) {
+      const stHttp = r.status !== undefined ? r.status : r.statusCode
+      if (stHttp === 401) {
         resumo.erros.push({ tiny_id: tinyId, erro: 'Token do Tiny expirou (401).' })
+        resumo.motivo = 'token_expirado'
         break
       }
+      if (stHttp === 429) {
+        resumo.erros.push({ tiny_id: tinyId, erro: 'Limite de 30 req/min do Tiny atingido.' })
+        resumo.motivo = 'limite_tiny'
+        break
+      }
+      if (stHttp !== 200) {
+        const msg =
+          dados && (dados.mensagem || (dados.erro && dados.erro.mensagem))
+            ? String(dados.mensagem || dados.erro.mensagem)
+            : 'HTTP ' + stHttp
+        resumo.erros.push({ tiny_id: tinyId, erro: msg.slice(0, 150) })
+        continue
+      }
+      resumo.ultimo_status = stHttp
     } catch (err) {
-      resumo.erros.push({ tiny_id: tinyId, erro: String(err).slice(0, 120) })
+      resumo.erros.push({ tiny_id: tinyId, erro: 'excecao: ' + String(err).slice(0, 120) })
       continue
     }
 
     if (!dados) {
-      resumo.erros.push({ tiny_id: tinyId, erro: 'Resposta vazia do Tiny.' })
+      resumo.erros.push({
+        tiny_id: tinyId,
+        erro: 'Resposta veio vazia (status ' + resumo.ultimo_status + ').',
+      })
       continue
     }
 
