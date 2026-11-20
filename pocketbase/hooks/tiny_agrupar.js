@@ -35,6 +35,15 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
   const limite = Math.min(60, Math.max(1, parseInt(q.limite, 10) || 20))
   const offset = Math.max(0, parseInt(q.offset, 10) || 0)
   const dryRun = String(q.dry) === '1'
+  // teste deterministico: processar SÓ estes tiny_ids (separados por virgula)
+  const idsFixos = String(q.tiny_ids || '')
+    .split(',')
+    .map(function (x) {
+      return x.trim()
+    })
+    .filter(function (x) {
+      return x
+    })
 
   // ---------- 1) token do Tiny, com renovacao ----------
   // O access_token do Tiny dura 4 horas. Sem renovar aqui, a rota devolve
@@ -127,6 +136,12 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
     const p = todos[i]
     const tinyId = String(p.getString('tiny_id') || '')
     if (!tinyId) continue
+    // modo deterministico: so os ids pedidos, ignorando os filtros
+    if (idsFixos.length) {
+      if (idsFixos.indexOf(tinyId) < 0) continue
+      candidatos.push(p)
+      continue
+    }
     const paiDe = String(p.getString('parent_tiny_id') || '')
     if (paiDe) continue // ja e' filho: nao e' candidato
     const tipo = p.getString('tipo_variacao')
