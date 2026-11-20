@@ -212,14 +212,24 @@ routerAdd('POST', '/backend/v1/crm/tiny/agrupar', (e) => {
 
     const produto = dados.produto || dados
     const variacoes = produto.variacoes || []
+    // o Tiny devolve `tipo` na ficha e `tipoVariacao` na listagem: aceitar os dois
+    const tipoDoProduto = String(produto.tipo || produto.tipoVariacao || '').toUpperCase()
 
     if (!variacoes.length) {
       resumo.sem_variacoes++
+      if (!dryRun) {
+        // marca o tipo para nao voltar aqui toda execucao
+        try {
+          pai.set('tipo_variacao', tipoDoProduto === 'P' ? 'P' : 'N')
+          pai.set('is_modelo', false)
+          $app.save(pai)
+        } catch (_) {}
+      }
       if (resumo.amostra.length < 5) {
         resumo.amostra.push({
           nome: pai.getString('name'),
           variacoes: 0,
-          tipo: 'simples',
+          tipo: tipoDoProduto || 'N',
         })
       }
       continue
