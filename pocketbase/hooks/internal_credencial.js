@@ -29,6 +29,8 @@ routerAdd('GET', '/backend/v1/internal/credencial/{nome}', (e) => {
     'TIKTOK_CLIENT_KEY',
     'TIKTOK_CLIENT_SECRET',
     'EXPO_TOKEN',
+    'TINY_CLIENT_ID',
+    'TINY_CLIENT_SECRET',
   ]
   if (permitidos.indexOf(nome) < 0) {
     return e.json(403, {
