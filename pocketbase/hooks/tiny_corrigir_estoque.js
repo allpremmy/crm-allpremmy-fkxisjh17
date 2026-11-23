@@ -29,6 +29,9 @@ routerAdd('POST', '/backend/v1/tiny/corrigir-estoque', (e) => {
   const modo = String(q.modo || 'app')
   const limite = Math.min(120, Math.max(1, parseInt(q.limite, 10) || 60))
   const dryRun = String(q.dry) === '1'
+  // OFFSET: sem isso, cada chamada processa os MESMOS N primeiros e o
+  // "faltam" nunca chega a zero — o script ficaria girando para sempre.
+  const offset = Math.max(0, parseInt(q.offset, 10) || 0)
 
   const clientId = $secrets.get('TINY_CLIENT_ID') || ''
   const clientSecret = $secrets.get('TINY_CLIENT_SECRET') || ''
@@ -176,7 +179,7 @@ routerAdd('POST', '/backend/v1/tiny/corrigir-estoque', (e) => {
   }
 
   const totalAlvo = alvo.length
-  const lote = alvo.slice(0, limite)
+  const lote = alvo.slice(offset, offset + limite)
 
   let corrigidos = 0
   let semDado = 0
@@ -241,11 +244,13 @@ routerAdd('POST', '/backend/v1/tiny/corrigir-estoque', (e) => {
     modo: modo,
     dry_run: dryRun,
     total_alvo: totalAlvo,
+    offset: offset,
     processados: lote.length,
     corrigidos: corrigidos,
     ja_estavam_certos: iguais,
     sem_dado_de_estoque: semDado,
-    faltam: Math.max(0, totalAlvo - lote.length),
+    faltam: Math.max(0, totalAlvo - (offset + lote.length)),
+    proximo_offset: offset + lote.length,
     erros: erros.slice(0, 6),
     amostra: amostra,
     observacao:
