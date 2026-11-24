@@ -94,14 +94,14 @@ routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
 
       if (modo === 'fotos') {
         // só quem está sem foto
-        const img = p.get('tiny_image_url')
+        const img = p.get('image_url')
         const galeria = p.get('galeria')
         const vazio = img === '' || img === null || img === undefined
         const semGal = !Array.isArray(galeria) || galeria.length === 0
         if (vazio || semGal) alvo.push(p)
       } else if (modo === 'descricoes') {
         // só quem tem descrição vazia ou igual ao nome
-        const d1 = String(p.getString('description') || '').trim()
+        const d1 = String(p.getString('descricao_complementar') || '').trim()
         const nome = String(p.getString('name') || '').trim()
         if (!d1 || d1 === nome) alvo.push(p)
       } else {
@@ -352,23 +352,31 @@ routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
     if (dryRun) continue
 
     try {
-      if (desc) rec.set('description', desc.slice(0, 8000))
+      // ⚠️ NOMES REAIS DOS CAMPOS (medido em 24/11 pela definição da coleção):
+      //   peso/altura/largura/comprimento existem como `peso_kg`, `altura_cm`,
+      //   `largura_cm`, `comprimento_cm`. Eu gravava em `peso` e nunca salvava.
+      //   E NÃO existe campo `description`: a descrição vai em
+      //   `descricao_complementar`, que é o campo que a loja lê.
+      if (desc) rec.set('descricao_complementar', desc.slice(0, 8000))
       if (seo.titulo) rec.set('seo_title', String(seo.titulo).slice(0, 200))
       if (seo.descricao) rec.set('seo_description', String(seo.descricao).slice(0, 400))
 
       if (urls.length) {
-        rec.set('tiny_image_url', urls[0].slice(0, 500))
+        rec.set('image_url', urls[0].slice(0, 500))
         rec.set('galeria', urls.slice(0, 4))
+        rec.set('qtd_fotos', urls.length)
       }
 
       if (custo > 0) rec.set('cost', custo)
 
       if (peso > 0) {
-        rec.set('peso', peso)
-        if (altura > 0) rec.set('altura', altura)
-        if (largura > 0) rec.set('largura', largura)
-        if (comprimento > 0) rec.set('comprimento', comprimento)
+        rec.set('peso_kg', peso)
+        if (altura > 0) rec.set('altura_cm', altura)
+        if (largura > 0) rec.set('largura_cm', largura)
+        if (comprimento > 0) rec.set('comprimento_cm', comprimento)
       }
+
+      rec.set('sync_em', new DateTime().string())
 
       if (promo > 0) {
         rec.set('price', promo)
