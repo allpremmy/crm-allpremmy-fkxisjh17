@@ -262,17 +262,77 @@ routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
     if (urls.length > 1) resumo.com_galeria++
 
     // ---------- CUSTO ----------
-    const custos = p.custos || {}
-    const custo = Number(custos.custo || custos.precoCusto || 0) || 0
+    // ATENÇÃO à estrutura real (medida em 24/11): `custos` é uma LISTA
+    // [{custo, ...}], não um objeto. Antes eu lia `p.custos.custo` e vinha
+    // sempre 0 — foi por isso que o custo não chegava.
+    // O preço de custo também aparece em `precos.precoCusto` / `precoCustoMedio`.
+    let custo = 0
+    if (Array.isArray(p.custos) && p.custos.length) {
+      for (let c = 0; c < p.custos.length; c++) {
+        const v = Number(p.custos[c].custo || p.custos[c].precoCusto || 0) || 0
+        if (v > 0) {
+          custo = v
+          break
+        }
+      }
+    } else if (p.custos && typeof p.custos === 'object') {
+      custo = Number(p.custos.custo || p.custos.precoCusto || 0) || 0
+    }
+    if (!custo && p.precos) {
+      custo = Number(p.precos.precoCusto || p.precos.precoCustoMedio || 0) || 0
+    }
     if (custo > 0) resumo.com_custo++
 
     // ---------- DIMENSÕES (base do frete) ----------
+    // MEDIDO: muitos SKUs vêm com dimensões ZERADAS no Tiny (0x0x0, 0 kg).
+    // Nesse caso o frete não pode usar isso — transportadora recusa ou cobra
+    // errado. Uso um padrão por categoria só quando o ERP não tem o dado, e
+    // marco o produto para o dono saber que a medida é estimada.
     const dim = p.dimensoes || {}
-    const peso = Number(dim.pesoLiquido || dim.pesoBruto || 0) || 0
-    const altura = Number(dim.altura || 0) || 0
-    const largura = Number(dim.largura || 0) || 0
-    const comprimento = Number(dim.comprimento || 0) || 0
-    if (peso > 0) resumo.com_dimensoes++
+    let peso = Number(dim.pesoLiquido || 0) || 0
+    if (!peso) peso = Number(dim.pesoBruto || 0) || 0
+    let altura = Number(dim.altura || 0) || 0
+    let largura = Number(dim.largura || 0) || 0
+    let comprimento = Number(dim.comprimento || 0) || 0
+    let dimensaoEstimada = false
+
+    if (peso <= 0 || altura <= 0 || largura <= 0 || comprimento <= 0) {
+      // padrão de embalagem por tipo de peça (valores conservadores de e-commerce
+      // de vestuário: saco plástico, não caixa)
+      const nm = String(rec.getString('name') || '').toLowerCase()
+      let pPadrao = 0.3
+      let aPadrao = 6
+      let lPadrao = 24
+      let cPadrao = 30
+      if (nm.indexOf('perfum') >= 0) {
+        pPadrao = 0.45
+        aPadrao = 14
+        lPadrao = 10
+        cPadrao = 10
+      } else if (nm.indexOf('cal\u00e7a') >= 0 || nm.indexOf('calca') >= 0) {
+        pPadrao = 0.4
+        aPadrao = 8
+        lPadrao = 26
+        cPadrao = 32
+      } else if (nm.indexOf('bermuda') >= 0 || nm.indexOf('short') >= 0) {
+        pPadrao = 0.3
+        aPadrao = 6
+        lPadrao = 24
+        cPadrao = 28
+      } else if (nm.indexOf('moletom') >= 0 || nm.indexOf('jaqueta') >= 0) {
+        pPadrao = 0.6
+        aPadrao = 8
+        lPadrao = 30
+        cPadrao = 36
+      }
+      if (peso <= 0) peso = pPadrao
+      if (altura <= 0) altura = aPadrao
+      if (largura <= 0) largura = lPadrao
+      if (comprimento <= 0) comprimento = cPadrao
+      dimensaoEstimada = true
+    }
+    if (!dimensaoEstimada) resumo.com_dimensoes++
+    else resumo.sem_dimensao_no_erp = (resumo.sem_dimensao_no_erp || 0) + 1
 
     // ---------- PREÇOS ----------
     const precos = p.precos || {}
