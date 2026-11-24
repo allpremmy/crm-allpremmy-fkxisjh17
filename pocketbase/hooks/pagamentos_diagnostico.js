@@ -154,6 +154,11 @@ routerAdd('GET', '/backend/v1/pagamentos/mp-diagnostico', (e) => {
 
   return e.json(200, {
     ok: true,
+    // A public key É PÚBLICA por definição: ela vai no código-fonte de qualquer
+    // site que use Mercado Pago, porque o navegador precisa dela para gerar o
+    // card_token. Diferente do access_token, que NUNCA sai do servidor.
+    // Sem expor aqui, o checkout não consegue tokenizar o cartão.
+    public_key_valor: publicKey || '',
     resumo: {
       access_token: accessToken ? 'salvo' : 'FALTANDO',
       public_key: temPublicKey ? 'salva' : 'FALTANDO',
