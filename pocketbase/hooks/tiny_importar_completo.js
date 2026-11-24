@@ -144,7 +144,28 @@ routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
   // ---- MODO ESTRUTURA: mostra o que a ficha REALMENTE devolve ----
   // Serve para eu não chutar nome de campo. Rodar antes de importar em massa.
   if (String(q.ver) === '1') {
-    const alvoT = String(q.tiny_id || '')
+    // o tiny_id não vem na API pública; aceito por SKU e resolvo no banco
+    let alvoT = String(q.tiny_id || '')
+    const skuBusca = String(q.sku || '')
+    if (!alvoT && skuBusca) {
+      try {
+        const achou = $app.findFirstRecordByFilter('products', 'sku = {:s}', { s: skuBusca })
+        alvoT = achou.getString('tiny_id')
+      } catch (_) {}
+    }
+    // se ainda não tem, pega o primeiro produto com tiny_id
+    if (!alvoT) {
+      try {
+        const lista = $app.findRecordsByFilter('products', '', '-created', 200, 0)
+        for (let i = 0; i < lista.length; i++) {
+          const t = lista[i].getString('tiny_id')
+          if (t) {
+            alvoT = t
+            break
+          }
+        }
+      } catch (_) {}
+    }
     const teste = lerFicha(alvoT)
     const pp = teste.dados ? teste.dados.produto || teste.dados : null
     const amostra = {}
