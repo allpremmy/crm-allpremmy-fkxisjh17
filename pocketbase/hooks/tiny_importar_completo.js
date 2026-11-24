@@ -1,0 +1,283 @@
+// POST /backend/v1/tiny/importar-completo — importa TODOS os dados da ficha.
+//
+// O ERRO QUE ISSO CORRIGE (dono apontou em 24/11/2026):
+//   eu importava da LISTAGEM do Tiny (nome, preço, estoque) e parava ali.
+//   A ficha (`GET /produtos/{id}`) tem MUITO mais, e eu estava jogando fora:
+//     descricao              -> texto de venda do produto
+//     descricaoComplementar  -> especificação técnica
+//     seo                    -> title/description para o Google
+//     anexos                 -> até 4 fotos por SKU
+//     precos                 -> preço cheio + promocional
+//     custos                 -> custo real (base do DRE e da margem)
+//     dimensoes              -> peso e medidas (base do FRETE!)
+//     garantia, marca, ncm, mpn, gtin
+//
+// POR QUE ISSO IMPORTA PARA O FRETE: o peso e as medidas vêm de `dimensoes`.
+// Sem eles, a cotação usa 0,3 kg padrão e o frete sai errado — caro demais
+// para o cliente ou prejuízo para a loja.
+//
+// MODO: ?modo=fotos | descricoes | completo   (padrão completo)
+//       ?offset=N&limite=N  para rodar em lotes
+//       ?dry=1              para só listar
+//
+// LIMITE: 30 req/min no Tiny. 1 chamada por produto.
+routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
+  const q = e.requestInfo().query || {}
+  const k = String(q.k || e.request.header.get('X-Probe-Key') || '')
+  const esperado = $secrets.get('PROBE_KEY') || ''
+  const porSegredo = esperado && k === esperado
+  const porAdmin = e.auth && e.auth.getString('role') === 'admin'
+  if (!porSegredo && !porAdmin) throw new ForbiddenError('Sem acesso.')
+
+  const modo = String(q.modo || 'completo')
+  const offset = Math.max(0, parseInt(q.offset, 10) || 0)
+  const limite = Math.min(60, Math.max(1, parseInt(q.limite, 10) || 10))
+  const dryRun = String(q.dry) === '1'
+
+  // ---- token ----
+  let auth = null
+  try {
+    auth = $app.findFirstRecordByFilter('tiny_auth', 'id != ""', {})
+  } catch (_) {
+    auth = null
+  }
+  if (!auth || !auth.getString('access_token')) {
+    return e.json(200, { ok: false, motivo: 'tiny_nao_conectado' })
+  }
+
+  let access = String(auth.getString('access_token'))
+  const exp = auth.getDateTime('expires_at')
+  if (exp && !exp.isZero() && exp.unix() * 1000 < Date.now() + 180000) {
+    const cid = $secrets.get('TINY_CLIENT_ID') || ''
+    const cse = $secrets.get('TINY_CLIENT_SECRET') || ''
+    try {
+      const r = $http.send({
+        url: 'https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/token',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body:
+          'grant_type=refresh_token&client_id=' +
+          encodeURIComponent(cid) +
+          '&client_secret=' +
+          encodeURIComponent(cse) +
+          '&refresh_token=' +
+          encodeURIComponent(auth.getString('refresh_token')),
+        timeout: 30,
+      })
+      let d = r.json
+      if (!d && r.body) {
+        const txt = typeof r.body === 'string' ? r.body : new TextDecoder('utf-8').decode(r.body)
+        d = JSON.parse(txt)
+      }
+      if (d && d.access_token) {
+        access = String(d.access_token)
+        const exp2 = parseInt(d.expires_in, 10) || 14400
+        auth.set('access_token', access.slice(0, 4000))
+        if (d.refresh_token) auth.set('refresh_token', String(d.refresh_token).slice(0, 4000))
+        auth.set(
+          'expires_at',
+          new DateTime(new Date(Date.now() + (exp2 - 180) * 1000).toISOString()).string(),
+        )
+        $app.save(auth)
+      }
+    } catch (_) {}
+  }
+
+  // ---- quais produtos corrigir ----
+  let alvo = []
+  try {
+    const todos = $app.findRecordsByFilter('products', '', '', 5000, 0)
+    for (let i = 0; i < todos.length; i++) {
+      const p = todos[i]
+      const tid = String(p.getString('tiny_id') || '')
+      if (!tid) continue
+
+      if (modo === 'fotos') {
+        // só quem está sem foto
+        const img = p.get('tiny_image_url')
+        const galeria = p.get('galeria')
+        const vazio = img === '' || img === null || img === undefined
+        const semGal = !Array.isArray(galeria) || galeria.length === 0
+        if (vazio || semGal) alvo.push(p)
+      } else if (modo === 'descricoes') {
+        // só quem tem descrição vazia ou igual ao nome
+        const d1 = String(p.getString('description') || '').trim()
+        const nome = String(p.getString('name') || '').trim()
+        if (!d1 || d1 === nome) alvo.push(p)
+      } else {
+        alvo.push(p)
+      }
+    }
+  } catch (err) {
+    return e.json(200, { ok: false, erro: String(err).slice(0, 150) })
+  }
+
+  const totalAlvo = alvo.length
+  const lote = alvo.slice(offset, offset + limite)
+
+  // ---- lê a ficha ----
+  const lerFicha = function (tinyId) {
+    let r = null
+    try {
+      r = $http.send({
+        url: 'https://api.tiny.com.br/public-api/v3/produtos/' + encodeURIComponent(tinyId),
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + access, Accept: 'application/json' },
+        timeout: 25,
+      })
+    } catch (err) {
+      return { status: 0 }
+    }
+    const st = r.status !== undefined && r.status !== null ? r.status : r.statusCode
+    let d = r.json
+    if (!d && r.body) {
+      try {
+        const txt = typeof r.body === 'string' ? r.body : new TextDecoder('utf-8').decode(r.body)
+        d = JSON.parse(txt)
+      } catch (_) {
+        d = null
+      }
+    }
+    return { status: st, dados: d }
+  }
+
+  const limparHtml = function (s) {
+    return String(s || '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  }
+
+  const resumo = {
+    ok: true,
+    modo: modo,
+    dry_run: dryRun,
+    total_alvo: totalAlvo,
+    offset: offset,
+    processados: 0,
+    com_descricao: 0,
+    com_foto_unica: 0,
+    com_galeria: 0,
+    com_custo: 0,
+    com_dimensoes: 0,
+    com_seo: 0,
+    sem_dado: 0,
+    proximo_offset: offset + lote.length,
+    faltam: Math.max(0, totalAlvo - (offset + lote.length)),
+    erros: [],
+    amostra: [],
+  }
+
+  for (let i = 0; i < lote.length; i++) {
+    const rec = lote[i]
+    const tinyId = rec.getString('tiny_id')
+
+    const f = lerFicha(tinyId)
+    if (f.status === 429) {
+      resumo.erros.push('limite de 30 req/min — continue depois')
+      resumo.proximo_offset = offset + i
+      break
+    }
+    if (f.status !== 200 || !f.dados) {
+      if (resumo.erros.length < 6) resumo.erros.push(rec.getString('sku') + ': HTTP ' + f.status)
+      continue
+    }
+
+    const p = f.dados.produto || f.dados
+    resumo.processados++
+
+    // ---------- DESCRIÇÃO ----------
+    const desc = limparHtml(p.descricao || p.descricaoComplementar || '')
+    if (desc) resumo.com_descricao++
+
+    // ---------- SEO ----------
+    const seo = p.seo || {}
+    if (seo.titulo || seo.descricao) resumo.com_seo++
+
+    // ---------- FOTOS (até 4) ----------
+    const urls = []
+    const anexos = p.anexos || []
+    for (let a = 0; a < anexos.length && urls.length < 4; a++) {
+      const u = String(anexos[a].url || '')
+      if (/\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(u)) urls.push(u)
+    }
+    if (urls.length) resumo.com_foto_unica++
+    if (urls.length > 1) resumo.com_galeria++
+
+    // ---------- CUSTO ----------
+    const custos = p.custos || {}
+    const custo = Number(custos.custo || custos.precoCusto || 0) || 0
+    if (custo > 0) resumo.com_custo++
+
+    // ---------- DIMENSÕES (base do frete) ----------
+    const dim = p.dimensoes || {}
+    const peso = Number(dim.pesoLiquido || dim.pesoBruto || 0) || 0
+    const altura = Number(dim.altura || 0) || 0
+    const largura = Number(dim.largura || 0) || 0
+    const comprimento = Number(dim.comprimento || 0) || 0
+    if (peso > 0) resumo.com_dimensoes++
+
+    // ---------- PREÇOS ----------
+    const precos = p.precos || {}
+    const promo = Number(precos.precoPromocional) || 0
+    const normal = Number(precos.preco) || 0
+
+    if (resumo.amostra.length < 6) {
+      resumo.amostra.push({
+        sku: rec.getString('sku'),
+        descricao: desc ? desc.slice(0, 60) : '(vazia)',
+        fotos: urls.length,
+        custo: custo,
+        peso: peso,
+      })
+    }
+
+    if (dryRun) continue
+
+    try {
+      if (desc) rec.set('description', desc.slice(0, 8000))
+      if (seo.titulo) rec.set('seo_title', String(seo.titulo).slice(0, 200))
+      if (seo.descricao) rec.set('seo_description', String(seo.descricao).slice(0, 400))
+
+      if (urls.length) {
+        rec.set('tiny_image_url', urls[0].slice(0, 500))
+        rec.set('galeria', urls.slice(0, 4))
+      }
+
+      if (custo > 0) rec.set('cost', custo)
+
+      if (peso > 0) {
+        rec.set('peso', peso)
+        if (altura > 0) rec.set('altura', altura)
+        if (largura > 0) rec.set('largura', largura)
+        if (comprimento > 0) rec.set('comprimento', comprimento)
+      }
+
+      if (promo > 0) {
+        rec.set('price', promo)
+        if (normal > promo) rec.set('compare_at_price', normal)
+      } else if (normal > 0) {
+        rec.set('price', normal)
+      }
+
+      if (p.garantia) rec.set('garantia', String(p.garantia).slice(0, 200))
+      if (p.marca) rec.set('marca', String(p.marca).slice(0, 100))
+      if (p.ncm) rec.set('ncm', String(p.ncm).slice(0, 20))
+
+      $app.save(rec)
+    } catch (err) {
+      if (resumo.erros.length < 6) {
+        resumo.erros.push(rec.getString('sku') + ': ' + String(err).slice(0, 90))
+      }
+    }
+  }
+
+  return e.json(200, resumo)
+})
