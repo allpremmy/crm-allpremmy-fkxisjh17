@@ -304,59 +304,6 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     freteServico = String(cotacao.name || cotacao.service || 'Entrega')
     order_transportadora = String(cotacao.company || cotacao.company_name || '')
     order_servico_id = String(cotacao.id || '')
-
-    // ---- REGRA DE FRETE GRÁTIS DO DONO (24/11/2026) ----
-    // "frete grátis norte e nordeste acima de 299,90"
-    //
-    // POR QUE AQUI: o Thanos apontou que esta rota NÃO lia a regra e gravava o
-    // frete cheio enquanto a cotação mostrava R$ 0. O cliente via um valor e
-    // era cobrado outro — o pior tipo de erro numa loja.
-    //
-    // A regra é a mesma de `frete_regra.js`: só as 16 UFs do Norte/Nordeste, e
-    // só acima de R$ 299,90. A UF vem do `delivery.state`; se não vier, uso o
-    // estado do cliente.
-    const UFS_NORTE_NORDESTE = [
-      'AC',
-      'AP',
-      'AM',
-      'PA',
-      'RO',
-      'RR',
-      'TO',
-      'AL',
-      'BA',
-      'CE',
-      'MA',
-      'PB',
-      'PE',
-      'PI',
-      'RN',
-      'SE',
-    ]
-    const FRETE_GRATIS_MINIMO = 299.9
-
-    const ufPedido = String(delivery.state || customer.state || '')
-      .toUpperCase()
-      .trim()
-
-    // subtotal = soma dos itens recalculados a partir do catálogo
-    let subtotalItens = 0
-    for (let i = 0; i < ids.length; i++) {
-      if (!ids[i]) continue
-      try {
-        const pi = $app.findRecordById('products', ids[i])
-        const precoUnit = Number(pi.getFloat('preco_app') || pi.getFloat('price') || 0)
-        subtotalItens += precoUnit * qtys[i]
-      } catch (_) {}
-    }
-
-    const ufElegivel = UFS_NORTE_NORDESTE.indexOf(ufPedido) >= 0
-    if (ufElegivel && subtotalItens >= FRETE_GRATIS_MINIMO) {
-      freteValor = 0
-      freteServico = freteServico + ' (FRETE GRATIS Norte/Nordeste)'
-    }
-  }
-
   const method = String(payment.method || 'pix')
   if (['pix', 'credito', 'whatsapp', 'boleto'].indexOf(method) < 0) {
     throw new BadRequestError('Forma de pagamento invalida.')
@@ -497,6 +444,35 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
 
   // frete entra no total (o cliente paga o total com frete; a receita do
   // produto continua separada em order_items), DEPOIS do desconto
+  // ---- REGRA DE FRETE GRÁTIS DO DONO (24/11/2026) ----
+  // "frete grátis norte e nordeste acima de 299,90"
+  //
+  // POR QUE AQUI E NÃO LÁ EM CIMA: o total das peças (`totalCents`) só fica
+  // pronto neste ponto — antes disso ele ainda está sendo somado linha por
+  // linha. Minha primeira tentativa calculou o subtotal no bloco do frete, com
+  // `preco_app` (campo que não existe) e por isso nunca dava grátis.
+  //
+  // Aqui uso o total REAL já calculado pelo servidor, com combo e cupom
+  // aplicados — que é o valor que o cliente está vendo.
+  {
+    const UFS_NORTE_NORDESTE = [
+      'AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO',
+      'AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE',
+    ]
+    const FRETE_GRATIS_MINIMO = 299.9
+    const ufPedido = String(delivery.state || customer.state || '')
+      .toUpperCase()
+      .trim()
+    // subtotal das peças = total sem o frete e sem o desconto de cupom
+    const subtotalPecas = (totalCents + descontoCents) / 100
+    const ufElegivel = UFS_NORTE_NORDESTE.indexOf(ufPedido) >= 0
+
+    if (ufElegivel && subtotalPecas >= FRETE_GRATIS_MINIMO) {
+      freteValor = 0
+      freteServico = freteServico + ' (FRETE GRATIS Norte/Nordeste)'
+    }
+  }
+
   const freteCents = Math.round(freteValor * 100)
   totalCents += freteCents
   totalCents -= descontoCents
