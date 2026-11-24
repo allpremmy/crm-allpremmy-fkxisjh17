@@ -304,6 +304,8 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
     freteServico = String(cotacao.name || cotacao.service || 'Entrega')
     order_transportadora = String(cotacao.company || cotacao.company_name || '')
     order_servico_id = String(cotacao.id || '')
+  }
+
   const method = String(payment.method || 'pix')
   if (['pix', 'credito', 'whatsapp', 'boleto'].indexOf(method) < 0) {
     throw new BadRequestError('Forma de pagamento invalida.')
@@ -456,8 +458,22 @@ routerAdd('POST', '/backend/v1/app/pedidos', (e) => {
   // aplicados — que é o valor que o cliente está vendo.
   {
     const UFS_NORTE_NORDESTE = [
-      'AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO',
-      'AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE',
+      'AC',
+      'AP',
+      'AM',
+      'PA',
+      'RO',
+      'RR',
+      'TO',
+      'AL',
+      'BA',
+      'CE',
+      'MA',
+      'PB',
+      'PE',
+      'PI',
+      'RN',
+      'SE',
     ]
     const FRETE_GRATIS_MINIMO = 299.9
     const ufPedido = String(delivery.state || customer.state || '')
