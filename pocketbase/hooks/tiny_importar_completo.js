@@ -116,7 +116,7 @@ routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
   const lote = alvo.slice(offset, offset + limite)
 
   // ---- lê a ficha ----
-  const lerFicha = function (tinyId) {
+  const lerFicha = function (tinyId, bruto) {
     let r = null
     try {
       r = $http.send({
@@ -138,7 +138,36 @@ routerAdd('POST', '/backend/v1/tiny/importar-completo', (e) => {
         d = null
       }
     }
-    return { status: st, dados: d }
+    return { status: st, dados: d, bruto: d }
+  }
+
+  // ---- MODO ESTRUTURA: mostra o que a ficha REALMENTE devolve ----
+  // Serve para eu não chutar nome de campo. Rodar antes de importar em massa.
+  if (String(q.ver) === '1') {
+    const alvoT = String(q.tiny_id || '')
+    const teste = lerFicha(alvoT)
+    const pp = teste.dados ? teste.dados.produto || teste.dados : null
+    const amostra = {}
+    if (pp) {
+      const chaves = Object.keys(pp)
+      for (let i = 0; i < chaves.length; i++) {
+        const v = pp[chaves[i]]
+        amostra[chaves[i]] =
+          v === null
+            ? 'null'
+            : typeof v === 'object'
+              ? JSON.stringify(v).slice(0, 220)
+              : String(v).slice(0, 160)
+      }
+    }
+    return e.json(200, {
+      ok: true,
+      modo: 'estrutura',
+      tiny_id: alvoT,
+      status: teste.status,
+      campos: pp ? Object.keys(pp) : [],
+      valores: amostra,
+    })
   }
 
   const limparHtml = function (s) {
