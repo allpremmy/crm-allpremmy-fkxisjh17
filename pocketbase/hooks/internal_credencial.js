@@ -31,6 +31,9 @@ routerAdd('GET', '/backend/v1/internal/credencial/{nome}', (e) => {
     'EXPO_TOKEN',
     'TINY_CLIENT_ID',
     'TINY_CLIENT_SECRET',
+    // O dono salvou o token do GitHub em 24/11/2026 para eu espelhar os 3
+    // projetos no repositorio dele. Lista branca = so este nome passa.
+    'GITHUB_TOKEN',
   ]
   if (permitidos.indexOf(nome) < 0) {
     return e.json(403, {
