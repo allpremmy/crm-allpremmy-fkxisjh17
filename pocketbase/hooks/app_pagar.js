@@ -295,26 +295,56 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
     // Agora: se o status não for `approved`, devolvo erro com o motivo real e
     // a venda NÃO é confirmada.
     const stCartao = String(data.status || '')
+
+    // ---- EM ANÁLISE ≠ RECUSADO (corrigido 25/11, pedido P8DM) ----
+    //
+    // O que o dono viu: "não consegui gerar a cobrança automática (Pagamento
+    // em revisão manual). Nada foi cobrado."
+    // O que era verdade: a cobrança FOI criada e estava em análise; minutos
+    // depois o Mercado Pago recusou (cc_rejected_high_risk).
+    //
+    // Dizer "nada foi cobrado" num pagamento EM ANÁLISE é um erro grave: o
+    // cliente pode pagar de novo achando que não passou, ou desistir achando
+    // que deu problema. Agora cada estado tem a sua mensagem.
+    if (stCartao === 'pending' || stCartao === 'in_process') {
+      try {
+        pedido.set('pagamento_metodo', 'credito')
+        pedido.set('pagamento_id', String(data.id))
+        pedido.set('pagamento_status', stCartao)
+        pedido.set('pagamento_erro', '')
+        $app.save(pedido)
+      } catch (_) {}
+      return e.json(201, {
+        ok: true,
+        metodo: 'credito',
+        payment_id: String(data.id),
+        status: stCartao,
+        status_detail: String(data.status_detail || ''),
+        valor: valor,
+        em_analise: true,
+        mensagem:
+          'Pagamento em análise pelo Mercado Pago. Nao precisa pagar de novo — ' +
+          'avisamos assim que confirmar. Se nao passar, nada e cobrado.',
+      })
+    }
+
     if (stCartao !== 'approved') {
       const MOTIVO = {
         cc_rejected_high_risk:
-          'O Mercado Pago recusou por análise de risco (antifraude). Tente outro cartão ou use Pix.',
-        cc_rejected_insufficient_amount: 'Cartão sem limite disponível para este valor.',
-        cc_rejected_bad_filled_card_number: 'Número do cartão não confere.',
-        cc_rejected_bad_filled_date: 'Validade do cartão não confere.',
-        cc_rejected_bad_filled_security_code: 'Código de segurança (CVV) incorreto.',
-        cc_rejected_bad_filled_other: 'Algum dado do cartão está incorreto.',
+          'O Mercado Pago recusou por analise de risco (antifraude). Tente outro cartao ou use Pix.',
+        cc_rejected_insufficient_amount: 'Cartao sem limite disponivel para este valor.',
+        cc_rejected_bad_filled_card_number: 'Numero do cartao nao confere.',
+        cc_rejected_bad_filled_date: 'Validade do cartao nao confere.',
+        cc_rejected_bad_filled_security_code: 'Codigo de seguranca (CVV) incorreto.',
+        cc_rejected_bad_filled_other: 'Algum dado do cartao esta incorreto.',
         cc_rejected_call_for_authorize:
           'O banco precisa autorizar a compra. Ligue no banco e tente de novo.',
-        cc_rejected_card_disabled: 'Cartão bloqueado para compras online.',
+        cc_rejected_card_disabled: 'Cartao bloqueado para compras online.',
         cc_rejected_duplicated_payment: 'O Mercado Pago entendeu como pagamento duplicado.',
-        cc_rejected_other_reason: 'O banco do cartão recusou a compra.',
-        pending_contingency: 'Pagamento em análise pelo Mercado Pago. Avisamos em instantes.',
-        pending_review_manual: 'Pagamento em revisão manual do Mercado Pago.',
-        in_process: 'Pagamento em processamento.',
+        cc_rejected_other_reason: 'O banco do cartao recusou a compra.',
       }
       const detalhe = String(data.status_detail || '')
-      const msg = MOTIVO[detalhe] || 'O cartão não foi aprovado. Tente outro ou use Pix.'
+      const msg = MOTIVO[detalhe] || 'O cartao nao foi aprovado. Tente outro ou use Pix.'
 
       try {
         pedido.set('pagamento_metodo', 'credito')
