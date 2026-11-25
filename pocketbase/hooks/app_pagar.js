@@ -135,7 +135,15 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
     if (!formData.token) throw new BadRequestError('Dados do cartão não recebidos.')
     corpo.token = String(formData.token)
     corpo.payment_method_id = String(formData.payment_method_id || '')
-    const parcelas = Math.max(1, Math.min(3, parseInt(formData.installments, 10) || 1))
+    // ⚠️ BUG CRÍTICO CORRIGIDO (25/11/2026): estava `Math.min(3, ...)`.
+    //
+    // O dono pediu "3x sem juros e até 12x com juros". A TELA oferecia 12
+    // opções, mas o SERVIDOR cortava em 3 — o cliente escolhia 6x, 8x, 12x e
+    // o Mercado Pago cobrava em 3x, sem ninguém saber. Foi essa a causa de o
+    // dono ver "só até 3x": a tela mostrava 12 e a cobrança saía em 3.
+    //
+    // O teto agora é 12, igual à regra do dono.
+    const parcelas = Math.max(1, Math.min(12, parseInt(formData.installments, 10) || 1))
     corpo.installments = parcelas
     if (formData.issuer_id) corpo.issuer_id = String(formData.issuer_id)
     corpo.capture = true
@@ -273,11 +281,57 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
       )
     }
 
+    // ⚠️ O CARTÃO RECUSADO NÃO PODE "PASSAR" (bug grave, 25/11/2026).
+    //
+    // O Mercado Pago devolve **HTTP 201** mesmo quando RECUSA o cartão — a
+    // recusa vem no corpo, em `status: 'rejected'`. Como o código só olhava o
+    // HTTP, `result.ok` vinha verdadeiro e o pedido era gravado como se
+    // tivesse passado. A tela então mostrava "Pagamento aprovado".
+    //
+    // O dono testou com cartão real, viu "confirmado na tela", mas a transação
+    // estava `rejected / cc_rejected_high_risk` no Mercado Pago: **ele viu
+    // aprovado e não havia cobrança nenhuma.**
+    //
+    // Agora: se o status não for `approved`, devolvo erro com o motivo real e
+    // a venda NÃO é confirmada.
+    const stCartao = String(data.status || '')
+    if (stCartao !== 'approved') {
+      const MOTIVO = {
+        cc_rejected_high_risk:
+          'O Mercado Pago recusou por análise de risco (antifraude). Tente outro cartão ou use Pix.',
+        cc_rejected_insufficient_amount: 'Cartão sem limite disponível para este valor.',
+        cc_rejected_bad_filled_card_number: 'Número do cartão não confere.',
+        cc_rejected_bad_filled_date: 'Validade do cartão não confere.',
+        cc_rejected_bad_filled_security_code: 'Código de segurança (CVV) incorreto.',
+        cc_rejected_bad_filled_other: 'Algum dado do cartão está incorreto.',
+        cc_rejected_call_for_authorize:
+          'O banco precisa autorizar a compra. Ligue no banco e tente de novo.',
+        cc_rejected_card_disabled: 'Cartão bloqueado para compras online.',
+        cc_rejected_duplicated_payment: 'O Mercado Pago entendeu como pagamento duplicado.',
+        cc_rejected_other_reason: 'O banco do cartão recusou a compra.',
+        pending_contingency: 'Pagamento em análise pelo Mercado Pago. Avisamos em instantes.',
+        pending_review_manual: 'Pagamento em revisão manual do Mercado Pago.',
+        in_process: 'Pagamento em processamento.',
+      }
+      const detalhe = String(data.status_detail || '')
+      const msg = MOTIVO[detalhe] || 'O cartão não foi aprovado. Tente outro ou use Pix.'
+
+      try {
+        pedido.set('pagamento_metodo', 'credito')
+        pedido.set('pagamento_id', String(data.id))
+        pedido.set('pagamento_status', stCartao)
+        pedido.set('pagamento_erro', (detalhe + ' — ' + msg).slice(0, 300))
+        $app.save(pedido)
+      } catch (_) {}
+
+      throw new BadRequestError(msg)
+    }
+
     result = {
-      ok: data.status !== 'rejected',
+      ok: true,
       metodo: 'credito',
       payment_id: String(data.id),
-      status: data.status,
+      status: stCartao,
       status_detail: data.status_detail || '',
       valor: valor,
     }
