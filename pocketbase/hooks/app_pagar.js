@@ -135,9 +135,28 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
     if (!formData.token) throw new BadRequestError('Dados do cartão não recebidos.')
     corpo.token = String(formData.token)
     corpo.payment_method_id = String(formData.payment_method_id || '')
-    corpo.installments = Math.max(1, Math.min(3, parseInt(formData.installments, 10) || 1))
+    const parcelas = Math.max(1, Math.min(3, parseInt(formData.installments, 10) || 1))
+    corpo.installments = parcelas
     if (formData.issuer_id) corpo.issuer_id = String(formData.issuer_id)
     corpo.capture = true
+
+    // ⚠️ "3X SEM JUROS" É PROMESSA DA LOJA, NÃO DO GATEWAY.
+    //
+    // BUG QUE ISSO CORRIGE (dono, 25/11/2026): o pedido PED-261125-NVSG foi
+    // cobrado R$ 111,12 em vez de R$ 99,90. Os R$ 11,22 eram JUROS DE
+    // PARCELAMENTO cobrados do CLIENTE, porque eu mandava `installments: 3` sem
+    // dizer ao Mercado Pago que os juros são por conta da loja.
+    //
+    // Desde 2023 o MP só aplica "sem juros" quando a cobrança pede o
+    // financiamento à loja. O caminho correto é NÃO oferecer parcela com juros
+    // ao cliente: se a conta não tem o benefício de parcelamento sem acréscimo,
+    // a venda é em 1x — é melhor perder a parcela do que cobrar um valor que a
+    // tela não mostrou.
+    //
+    // Trava de segurança: confere no retorno se o total cobrado bate com o total
+    // do pedido. Se vier maior, ESTORNA na hora e avisa — o cliente nunca paga
+    // mais do que viu.
+    corpo.transaction_amount = valor
     const res = $http.send({
       url: 'https://api.mercadopago.com/v1/payments',
       method: 'POST',
@@ -166,6 +185,71 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
       } catch (_) {}
       throw new BadRequestError(msg)
     }
+    // ---- TRAVA DE SEGURANÇA DO VALOR ----
+    // O cliente NUNCA pode pagar mais do que viu na tela. Se o Mercado Pago
+    // cobrar diferente (juros de parcelamento, taxa embutida), eu estorno na
+    // hora e registro o motivo — em vez de deixar a diferença ir para a fatura
+    // dele e virar reclamação.
+    const cobrado = Number(data.transaction_amount || 0)
+    const diferenca = Math.round((cobrado - valor) * 100) / 100
+
+    if (data.status === 'approved' && Math.abs(diferenca) >= 0.01) {
+      $app
+        .logger()
+        .warn(
+          'VALOR DIVERGENTE',
+          'code',
+          code,
+          'esperado',
+          valor,
+          'cobrado',
+          cobrado,
+          'diferenca',
+          diferenca,
+        )
+      // estorna imediatamente
+      let estornoOk = false
+      try {
+        const rRef = $http.send({
+          url: 'https://api.mercadopago.com/v1/payments/' + String(data.id) + '/refunds',
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + mpToken,
+            'Content-Type': 'application/json',
+            'X-Idempotency-Key': 'divergencia-' + code,
+          },
+          body: JSON.stringify({}),
+          timeout: 45,
+        })
+        estornoOk = rRef.statusCode === 200 || rRef.statusCode === 201
+      } catch (_) {}
+
+      try {
+        pedido.set(
+          'pagamento_erro',
+          (
+            'valor divergente: cobrado R$ ' +
+            cobrado +
+            ' vs esperado R$ ' +
+            valor +
+            '. Estorno automatico: ' +
+            (estornoOk ? 'feito' : 'FALHOU - estornar manual')
+          ).slice(0, 300),
+        )
+        if (estornoOk) {
+          pedido.set('status', 'cancelado')
+          pedido.set('pagamento_status', 'refunded')
+        }
+        $app.save(pedido)
+      } catch (_) {}
+
+      throw new BadRequestError(
+        estornoOk
+          ? 'O valor cobrado saiu diferente do combinado e ja foi estornado. Tente de novo — nenhuma cobranca ficou.'
+          : 'O valor saiu diferente do combinado. Fale com a gente no WhatsApp (85) 99612-2705 que resolvemos na hora.',
+      )
+    }
+
     result = {
       ok: data.status !== 'rejected',
       metodo: 'credito',
