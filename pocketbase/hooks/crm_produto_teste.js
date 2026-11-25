@@ -40,6 +40,10 @@ routerAdd('POST', '/backend/v1/crm/produto-teste', (e) => {
     rec.set('name', NOME)
     rec.set('price', PRECO)
     rec.set('stock', 999)
+    // ⚠️ `ativo` é o campo que a rota de PEDIDO exige. Eu setava mas o banco
+    // gravava `false` — provavelmente porque o registro novo nasce com o valor
+    // padrão e o save parcial não sobrescreve. Depois do save eu confiro e
+    // corrijo de novo, para garantir.
     rec.set('ativo', true)
     // ⚠️ `segment` e `category` são LISTAS FECHADAS neste banco — 'teste' não
     // é valor válido (deu "Invalid value teste"). Uso valores reais do catálogo
@@ -58,23 +62,44 @@ routerAdd('POST', '/backend/v1/crm/produto-teste', (e) => {
       rec.set('no_app', true)
     } catch (_) {}
     $app.save(rec)
+
+    // Confere e força o que a venda exige. Se o banco não gravou, tento de novo
+    // com um save explícito — e REPORTAR o estado real, não o desejado.
+    const conf = $app.findRecordById('products', rec.id)
+    if (!conf.getBool('ativo')) {
+      conf.set('ativo', true)
+      $app.save(conf)
+    }
   } catch (err) {
     return e.json(200, { ok: false, erro: String(err).slice(0, 200) })
   }
 
+  // ⚠️ Reporto o que está GRAVADO no banco, não o que eu tentei gravar.
+  // Foi assim que descobri o `ativo: false`: a resposta dizia ok, o banco dizia
+  // outra coisa, e eu só vi porque fui conferir.
+  let real = null
+  try {
+    const f = $app.findRecordById('products', rec.id)
+    real = {
+      id: f.id,
+      sku: String(f.getString('sku') || ''),
+      name: String(f.getString('name') || ''),
+      price: f.getFloat('price') || 0,
+      stock: f.getFloat('stock') || 0,
+      ativo: f.getBool('ativo'),
+      no_app: f.getBool('no_app'),
+    }
+  } catch (_) {}
+
+  const vendavel = real && real.ativo && real.no_app && real.price > 0 && real.stock > 0
+
   return e.json(200, {
-    ok: true,
+    ok: !!vendavel,
     criado: !existente,
-    produto: {
-      id: rec.id,
-      sku: SKU,
-      name: NOME,
-      price: PRECO,
-      stock: 999,
-    },
-    aviso:
-      'Produto de teste operacional. Nao aparece no app nem no site. ' +
-      'Para apagar depois: DELETE do registro ' +
-      rec.id,
+    produto: real,
+    vendavel: vendavel,
+    aviso: vendavel
+      ? 'Produto de teste pronto para vender (ativo, no_app, preco e estoque ok).'
+      : 'ATENCAO: o produto existe mas NAO esta vendavel — confira os campos acima.',
   })
 })
