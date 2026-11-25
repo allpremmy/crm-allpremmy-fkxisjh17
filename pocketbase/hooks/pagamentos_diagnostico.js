@@ -20,7 +20,33 @@ routerAdd('GET', '/backend/v1/pagamentos/mp-diagnostico', (e) => {
   const esperado = $secrets.get('PROBE_KEY') || ''
   const porSegredo = esperado && k === esperado
   const porAdmin = e.auth && e.auth.getString('role') === 'admin'
-  if (!porSegredo && !porAdmin) throw new ForbiddenError('Sem acesso.')
+  // ⚠️ EXCEÇÃO NECESSÁRIA: o PÚBLICO só pode ver a public_key.
+  //
+  // O BUG QUE ISSO CORRIGE (dono, 25/11/2026 — comprou com cartão real e não
+  // funcionou): esta rota exigia PROBE_KEY para tudo, e o NAVEGADOR do cliente
+  // não tem essa chave. Resultado: o checkout não conseguia ler a public_key,
+  // não gerava o card_token, e o Mercado Pago respondia "Card Token not found".
+  //
+  // A public_key é PÚBLICA por definição (vai no código-fonte de qualquer site
+  // que use Mercado Pago). O access_token NUNCA sai daqui em nenhum caso.
+  // Quando não há autenticação, devolvo SÓ a public_key e as instruções.
+  if (!porSegredo && !porAdmin) {
+    let pkPublica = ''
+    try {
+      const cfgP = $app.findFirstRecordByFilter('payment_settings', 'id != ""', {})
+      pkPublica = String(cfgP.getString('mp_public_key') || '')
+    } catch (_) {}
+    return e.json(200, {
+      ok: true,
+      publico: true,
+      public_key_valor: pkPublica,
+      resumo: {
+        cartao_disponivel: pkPublica.length > 10,
+      },
+      aviso:
+        'Resposta publica: contem apenas a public_key, que e publica por definicao. O access_token nao e exposto.',
+    })
+  }
 
   // ---- lê a configuração salva ----
   let cfg = null
