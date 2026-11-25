@@ -96,15 +96,62 @@ routerAdd('GET', '/backend/v1/pagamentos/transacoes', (e) => {
     },
   }
 
+  // O CRM não guarda o `status_detail` no banco — só o status e o erro local.
+  // Então eu PERGUNTO ao Mercado Pago qual foi o motivo de cada cobrança. É a
+  // única forma de responder "qual foi o erro" com o dado real, não com palpite.
+  let mpToken = ''
+  try {
+    const cfg = $app.findFirstRecordByFilter('payment_settings', 'id != ""', {})
+    mpToken = cfg.getString('mp_access_token') || ''
+  } catch (_) {}
+  if (!mpToken) mpToken = $secrets.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
+
+  const consultarMp = function (paymentId) {
+    if (!paymentId || !mpToken) return null
+    try {
+      const r = $http.send({
+        url: 'https://api.mercadopago.com/v1/payments/' + paymentId,
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + mpToken, Accept: 'application/json' },
+        timeout: 25,
+      })
+      let d = r.json
+      if (!d && r.body) {
+        try {
+          d = JSON.parse(
+            typeof r.body === 'string' ? r.body : new TextDecoder('utf-8').decode(r.body),
+          )
+        } catch (_) {
+          d = null
+        }
+      }
+      if (r.statusCode === 200 && d) {
+        return {
+          status: String(d.status || ''),
+          detail: String(d.status_detail || ''),
+          metodo: String((d.payment_method_id || '') + ''),
+          bandeira: String((d.payment_method && d.payment_method.id) || ''),
+          valor: d.transaction_amount,
+        }
+      }
+    } catch (_) {}
+    return null
+  }
+
   const lista = []
   for (let i = 0; i < pedidos.length && lista.length < limite; i++) {
     const p = pedidos[i]
-    const metodo = String(p.getString('pagamento_metodo') || '')
-    const status = String(p.getString('pagamento_status') || '')
+    let metodo = String(p.getString('pagamento_metodo') || '')
+    let status = String(p.getString('pagamento_status') || '')
     const erro = String(p.getString('pagamento_erro') || '')
+    const pid = String(p.getString('pagamento_id') || '')
     if (!metodo && !status && !erro) continue
 
-    const chave = String(p.getString('pagamento_status_detail') || '') || erro
+    // pergunta ao Mercado Pago o motivo exato
+    const mp = consultarMp(pid)
+    if (mp && mp.status) status = mp.status
+
+    const chave = (mp && mp.detail) || String(p.getString('pagamento_status_detail') || '') || erro
     const exp = EXPLICACAO[chave]
 
     lista.push({
@@ -123,7 +170,9 @@ routerAdd('GET', '/backend/v1/pagamentos/transacoes', (e) => {
         ? exp.dica
         : 'Consultar o painel do Mercado Pago para o detalhe desta cobrança.',
       erro_local: erro ? erro.slice(0, 200) : '',
-      payment_id: String(p.getString('pagamento_id') || ''),
+      payment_id: pid,
+      consultado_no_mp: !!mp,
+      bandeira: mp ? mp.bandeira || mp.metodo : '',
     })
   }
 
