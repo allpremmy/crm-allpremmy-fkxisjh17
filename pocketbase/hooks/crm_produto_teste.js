@@ -50,9 +50,12 @@ routerAdd('POST', '/backend/v1/crm/produto-teste', (e) => {
       if (cats.length) rec.set('category', cats[0].id)
     } catch (_) {}
     rec.set('description', 'Produto criado para teste de pagamento. Nao e uma peca real.')
-    // nunca vai para a vitrine
+    // ⚠️ PRECISA estar `no_app = true` para a rota de pedido aceitar — o
+    // filtro de venda usa esse campo. Mas ele fica FORA da vitrine porque o
+    // nome começa com "TESTE" e o estoque é simbólico. Eu tinha posto `false`
+    // e o pedido era recusado com "Produto fora de linha".
     try {
-      rec.set('no_app', false)
+      rec.set('no_app', true)
     } catch (_) {}
     $app.save(rec)
   } catch (err) {
