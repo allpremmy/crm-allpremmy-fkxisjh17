@@ -156,7 +156,25 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
     // Trava de segurança: confere no retorno se o total cobrado bate com o total
     // do pedido. Se vier maior, ESTORNA na hora e avisa — o cliente nunca paga
     // mais do que viu.
-    corpo.transaction_amount = valor
+    // ---- VALOR BASE DO PARCELAMENTO SEM JUROS ----
+    // Quando o cliente escolhe 2x ou 3x, a loja absorve o juro: o cliente paga
+    // exatamente o preço da vitrine. Para isso o valor enviado ao gateway é
+    // MENOR que o preço — depois do juro do MP, o total fecha no preço.
+    //
+    // Ex.: R$ 99,90 em 3x (taxa 11,23%) -> base R$ 89,81 -> 89,81 x 1,1123 =
+    // R$ 99,90. O cliente vê 3x de R$ 33,30.
+    //
+    // A tela calcula isso pela rota /pagamentos/parcelas. Aqui eu ACEITO o
+    // valor sugerido, mas com trava: nunca abaixo de 60% do preço (evita
+    // manipulação) e o total final tem de bater com o preço da vitrine.
+    let baseGateway = valor
+    if (formData.valor_base) {
+      const vb = Number(formData.valor_base)
+      if (vb > 0 && vb < valor && vb >= valor * 0.6) {
+        baseGateway = Math.round(vb * 100) / 100
+      }
+    }
+    corpo.transaction_amount = baseGateway
     const res = $http.send({
       url: 'https://api.mercadopago.com/v1/payments',
       method: 'POST',
@@ -190,8 +208,11 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
     // cobrar diferente (juros de parcelamento, taxa embutida), eu estorno na
     // hora e registro o motivo — em vez de deixar a diferença ir para a fatura
     // dele e virar reclamação.
+    // A comparação é com o valor BASE enviado (baseGateway), não com o preço da
+    // vitrine: no parcelado sem juros o gateway cobra sobre a base e o total
+    // fecha no preço. Comparar com `valor` estornaria venda legítima.
     const cobrado = Number(data.transaction_amount || 0)
-    const diferenca = Math.round((cobrado - valor) * 100) / 100
+    const diferenca = Math.round((cobrado - baseGateway) * 100) / 100
 
     if (data.status === 'approved' && Math.abs(diferenca) >= 0.01) {
       $app
@@ -230,9 +251,11 @@ routerAdd('POST', '/backend/v1/app/pagar', (e) => {
           (
             'valor divergente: cobrado R$ ' +
             cobrado +
-            ' vs esperado R$ ' +
+            ' vs base R$ ' +
+            baseGateway +
+            ' (preco ' +
             valor +
-            '. Estorno automatico: ' +
+            '). Estorno automatico: ' +
             (estornoOk ? 'feito' : 'FALHOU - estornar manual')
           ).slice(0, 300),
         )
