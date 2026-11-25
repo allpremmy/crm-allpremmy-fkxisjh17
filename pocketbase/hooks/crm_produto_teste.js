@@ -41,8 +41,14 @@ routerAdd('POST', '/backend/v1/crm/produto-teste', (e) => {
     rec.set('price', PRECO)
     rec.set('stock', 999)
     rec.set('ativo', true)
-    rec.set('segment', 'teste')
-    rec.set('category', 'teste')
+    // ⚠️ `segment` e `category` são LISTAS FECHADAS neste banco — 'teste' não
+    // é valor válido (deu "Invalid value teste"). Uso valores reais do catálogo
+    // e identifico o item pelo SKU e pelo nome, que começam com "TESTE".
+    rec.set('segment', 'vestuario')
+    try {
+      const cats = $app.findRecordsByFilter('categories', '', '', 3, 0)
+      if (cats.length) rec.set('category', cats[0].id)
+    } catch (_) {}
     rec.set('description', 'Produto criado para teste de pagamento. Nao e uma peca real.')
     // nunca vai para a vitrine
     try {
