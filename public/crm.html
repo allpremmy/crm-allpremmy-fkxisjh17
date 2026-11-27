@@ -3214,9 +3214,16 @@
     </script>
     <script>
       /* ============================================================
-   MÓDULO 3 — SHELL: router, permissões na interface, tema,
+   MÓDULO 3 — SHELL: router, permissoes na interface, tema,
    busca global (atalho), toasts, modais, reset
    ============================================================ */
+      /* ALIAS DE COMPATIBILIDADE (25/11/2026 — tela branca do CRM)
+         O MÓDULO 0 exporta o utilitário como `Util`, mas o MÓDULO 3 (e outros)
+         desestruturam de `Ut`. Isso dava `ReferenceError: Ut is not defined`
+         e derrubava o Shell inteiro — a tela ficava em branco, sem mensagem.
+         Um nome trocado num arquivo de 300 mil caracteres custou horas. */
+      const Ut = typeof Util !== 'undefined' ? Util : {}
+
       const Shell = (() => {
         const { esc } = Util
         let papelAtual = localStorage.getItem('crm-papel') || 'admin'
