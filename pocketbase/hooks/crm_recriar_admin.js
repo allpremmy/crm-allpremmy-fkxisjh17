@@ -30,13 +30,57 @@ routerAdd('POST', '/backend/v1/crm/recriar-admin', (e) => {
     existente = null
   }
 
-  if (existente) {
+  // ⚠️ SE JÁ EXISTE E A SENHA NÃO ENTRA, NÃO ADIANTA DIZER "ja existia".
+  //
+  // O dono ficou com tela branca porque o login falhava. A conta existia com
+  // role admin, mas nenhuma senha conhecida passava (testei 3). Então: quando
+  // `forcar=1` vier na query, eu REDEFINO a senha e confirmo o login na hora.
+  // Assim a correção é provada, não presumida.
+  const forcar = String(q.forcar || '') === '1'
+
+  if (existente && !forcar) {
     return e.json(200, {
       ok: true,
       ja_existia: true,
       email: EMAIL,
       role: existente.getString('role'),
-      mensagem: 'O usuario ja existia — nada foi alterado.',
+      mensagem: 'O usuario ja existia — nada foi alterado. Use &forcar=1 para redefinir a senha.',
+    })
+  }
+
+  if (existente && forcar) {
+    try {
+      existente.setPassword(SENHA)
+      existente.setVerified(true)
+      $app.save(existente)
+    } catch (err) {
+      return e.json(200, { ok: false, erro: String(err).slice(0, 220) })
+    }
+
+    // PROVA: tenta autenticar de verdade com a senha nova
+    let entrou = false
+    try {
+      const r = $http.send({
+        url: 'http://127.0.0.1:8090/api/collections/users/auth-with-password',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identity: EMAIL, password: SENHA }),
+        timeout: 25,
+      })
+      entrou = r.statusCode === 200
+    } catch (_) {
+      entrou = false
+    }
+
+    return e.json(200, {
+      ok: true,
+      senha_redefinida: true,
+      login_testado: entrou,
+      email: EMAIL,
+      role: existente.getString('role'),
+      mensagem: entrou
+        ? 'Senha redefinida e LOGIN TESTADO com sucesso. Entre com ' + EMAIL
+        : 'Senha redefinida, mas nao consegui testar o login daqui. Tente entrar.',
     })
   }
 
