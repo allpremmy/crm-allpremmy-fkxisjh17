@@ -1960,12 +1960,20 @@
                   r() < 0.25 && perfumariaIds.length
                     ? produtos.find((p) => p.id === pick(r, perfumariaIds))
                     : pick(r, produtos)
+                // ⚠️ BLINDAGEM (25/11/2026): `prod` pode vir sem `tamanhos`
+                // ou `cores` (produto importado sem grade). Isso dava
+                // "Cannot read properties of undefined (reading 'tamanhos')"
+                // e derrubava a geração de dados — a tela ficava branca.
+                const tamLista = Array.isArray(prod.tamanhos) ? prod.tamanhos : ['M']
+                const corLista = Array.isArray(prod.cores) ? prod.cores : ['Padrão']
                 const tam =
-                  prod.tamanhos.includes(c.tamanhoPref) && r() < 0.55
+                  prod.tamanhos && prod.tamanhos.includes(c.tamanhoPref) && r() < 0.55
                     ? c.tamanhoPref
-                    : pick(r, prod.tamanhos)
+                    : pick(r, tamLista)
                 const cor =
-                  prod.cores.includes(c.corPref) && r() < 0.5 ? c.corPref : pick(r, prod.cores)
+                  prod.cores && prod.cores.includes(c.corPref) && r() < 0.5
+                    ? c.corPref
+                    : pick(r, corLista)
                 const qtd = r() < 0.85 ? 1 : 2
                 itens.push({
                   produtoId: prod.id,
