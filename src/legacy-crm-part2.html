@@ -414,4 +414,33 @@
     if (lista.id==="LS4") return cli[c.id].score>=60 && cli[c.id].recencia!=null && cli[c.id].recencia>=90;
     return false;
   }
+
+  /* ===========================================================================
+     FECHA O MÓDULO 4 — a correção da TELA BRANCA (25/11/2026)
+
+     O dono atualizou o CRM e ficou com a tela branca depois do login.
+     Medi no navegador: o login funcionava, a URL ia para /crm.html, os elementos
+     #view e #sidebar existiam — mas VAZIOS. `Shell.init()` nunca rodava.
+
+     CAUSA: este arquivo abre `const Modulos = (() => {` e NUNCA FECHAVA a IIFE.
+     Sem o `})()`, o JavaScript inteiro do bloco falhava com "Unexpected end of
+     input", e com ele caíam todas as páginas e o boot.
+
+     O `return` abaixo expõe o que os outros módulos usam. Uso `typeof` em cada
+     nome para o arquivo não quebrar se algum não existir neste bloco.
+     =========================================================================== */
+    return {
+      verFicha: typeof verFicha !== 'undefined' ? verFicha : undefined,
+      verProduto: typeof verProduto !== 'undefined' ? verProduto : undefined,
+      papelLabel: typeof papelLabel !== 'undefined' ? papelLabel : undefined,
+      PAPEL_LABEL: typeof PAPEL_LABEL !== 'undefined' ? PAPEL_LABEL : undefined,
+      diasAteAniversario:
+        typeof diasAteAniversario !== 'undefined' ? diasAteAniversario : undefined,
+      registrarInteracao:
+        typeof registrarInteracao !== 'undefined' ? registrarInteracao : undefined,
+      liberarCashback: typeof liberarCashback !== 'undefined' ? liberarCashback : undefined,
+      waDireto: typeof waDireto !== 'undefined' ? waDireto : undefined,
+      MODELOS_PRONTOS: typeof MODELOS_PRONTOS !== 'undefined' ? MODELOS_PRONTOS : undefined,
+    }
+  })()
 </script>
