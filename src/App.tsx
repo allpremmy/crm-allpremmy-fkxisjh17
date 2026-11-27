@@ -1,10 +1,9 @@
 /* Main App Component - Handles routing (using react-router-dom), query client and other providers - use this file to add all routes */
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import Index from './pages/Index'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -47,6 +46,22 @@ import { AuthProvider, useAuth } from './lib/auth'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
 // AVOID REMOVING ANY CONTEXT PROVIDERS FROM THIS FILE (e.g. TooltipProvider, Toaster, Sonner)
+
+// A raiz abre direto no CRM AllPremmy (arquivo único e autossuficiente em public/crm.html).
+// replace() troca a URL sem deixar a raiz no histórico.
+function CrmRedirect() {
+  useEffect(() => {
+    window.location.replace('/crm.html')
+  }, [])
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-slate-50 p-6 text-center">
+      <p className="text-lg font-semibold">Abrindo o CRM AllPremmy…</p>
+      <a href="/crm.html" className="text-sm font-medium text-slate-900 underline">
+        Se não abrir automaticamente, clique aqui
+      </a>
+    </div>
+  )
+}
 
 function Guard({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth()
@@ -133,7 +148,7 @@ const App = () => (
               </Guard>
             }
           >
-            <Route path="/" element={<Index />} />
+            <Route path="/" element={<CrmRedirect />} />
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/funil" element={<Funil />} />
             <Route path="/tarefas" element={<Tarefas />} />

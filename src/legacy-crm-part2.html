@@ -1,0 +1,419 @@
+<script>
+/* ============================================================
+   MÓDULO 4 — PÁGINAS 1–5: Painel, Visão 360, Clientes,
+   Pipeline (kanban) e Super App do vendedor
+   ============================================================ */
+const { esc, brl, brlK, pct, fmtD, fmtDT, today, addDays, monthsAgo, sum, uid, maskCpf, initials, toCsv, download } = Util;
+
+function kpiBox(lbl, val, sub, cls) {
+  return `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div>${sub ? `<div class="sub ${cls||""}">${sub}</div>` : ""}</div>`;
+}
+function emptyBox(ico, t, p) { return `<div class="empty"><div class="ico">${ico}</div><b>${esc(t)}</b><p>${esc(p)}</p></div>`; }
+function segBadge(seg) { return `<span class="badge ${Rules.SEG_COLOR[seg]||"muted"}">${esc(seg)}</span>`; }
+function consentDots(c) {
+  return ["e-mail","SMS","push","WhatsApp"].map(k => {
+    const on = c.consent[k] && c.consent[k].opt;
+    return `<span class="badge ${on?"ok":"muted"}" title="${k}: ${on?"com consentimento":"sem consentimento"}">${k==="WhatsApp"?"WA":k==="e-mail"?"E-mail":k} ${on?"✓":"✕"}</span>`;
+  }).join(" ");
+}
+function lojaNome(id){ const l = Data.db.lojas.find(x=>x.id===id); return l ? l.nome : id; }
+function userNome(id){ const u = Data.db.usuarios.find(x=>x.id===id); return u ? u.nome : "—"; }
+function clienteNome(id){ const c = Data.db.clientes.find(x=>x.id===id); return c ? c.nome : "—"; }
+
+/* ================= 1. PAINEL DO GESTOR ================= */
+Shell.page("painel", {
+  render() {
+    const D = Data.db, K = Rules.kpis(), escopo = Shell.escopo();
+    const cli = Rules.clienteStats();
+    let ped = D.pedidos.filter(p => p.status !== "cancelado" && p.data >= K.ini);
+    if (escopo.tipo === "carteira") ped = ped.filter(p => p.vendedorId === escopo.vendedorId || p.clienteId === escopo.vendedorId);
+    else if (escopo.tipo === "loja") ped = ped.filter(p => p.lojaId === escopo.lojaId || ["L1","L2"].includes(escopo.lojaId));
+    // comparativo entre lojas + ranking de vendedores (visível integralmente; vendedor vê só a sua linha)
+    const porLoja = D.lojas.map(l => {
+      const pp = D.pedidos.filter(p => p.status!=="cancelado" && p.data>=K.ini && p.lojaId===l.id);
+      return { loja:l, receita:sum(pp,p=>p.total), pedidos:pp.length,
+        ticket: pp.length ? sum(pp,p=>p.total)/pp.length : 0 };
+    });
+    const rank = D.usuarios.filter(u=>u.papel==="vendedor").map(v => {
+      const pp = D.pedidos.filter(p => p.status!=="cancelado" && p.data>=K.ini && p.vendedorId===v.id);
+      const conv = D.oportunidades.filter(o=>o.vendedorId===v.id);
+      const fech = conv.filter(o=>o.etapa==="fechado").length;
+      return { v, receita:sum(pp,p=>p.total), pedidos:pp.length, conv: conv.length? fech/conv.length : 0 };
+    }).sort((a,b)=>b.receita-a.receita);
+    const rankVis = escopo.tipo === "carteira" ? rank.filter(r=>r.v.id===escopo.vendedorId) : rank;
+    const roi = Object.entries(K.roiCanal).map(([canal,x])=>({canal,...x})).sort((a,b)=>b.rec-a.rec);
+    const integAlertas = D.sincLogs.filter(s=>s.erros.length).slice(0,4 wrapslice||4).length;
+    return `
+    ${kpiBox("Receita (6 meses)", brlK(K.receita), K.pedidos + " pedidos")}
+    ${kpiBox("Receita influenciada pelo CRM", brlK(K.influenciada), pct(K.receita ? K.influenciada/K.receita : 0) + " da receita")}
+    ${kpiBox("Ticket médio", brl(K.ticket), "por pedido")}
+    ${kpiBox("Recompra (6 meses)", pct(K.recompra), K.compradores + " clientes compraram")}
+    ${kpiBox("LTV médio", brlK(K.ltvMedio), "por cliente da base")}
+    ${kpiBox("Cashback em circulação", brlK(K.cb.emCirc), "taxa de uso " + pct(K.cb.taxaUso))}
+    ${kpiBox("NPS", K.npsG.nps, K.npsG.n + " respostas", K.npsG.nps>=50?"good":K.npsG.nps>=0?"":"bad")}
+    ${kpiBox("CSAT médio", K.npsG.csat ? K.npsG.csat.toFixed(1) + " / 10" : "—", "satisfação geral")}
+    ${kpiBox("Tarefas atrasadas", K.tarefasAtras.length, "na equipe", K.tarefasAtras.length?"bad":"good")}
+    ${kpiBox("Alertas de integração", D.sincLogs.filter(s=>s.erros.length).length, "nos últimos logs", "warn")}
+    <div class="grid" style="grid-template-columns:1fr 1fr; margin-top:14px">
+      <div class="card"><div class="card-h"><h2>Comparativo entre lojas (6 meses)</h2></div><div class="card-b tight table-wrap"><table class="tbl">
+        <thead><tr><th>Loja</th><th class="num">Receita</th><th class="num">Pedidos</th><th class="num">Ticket</th></tr></thead>
+        <tbody>${porLoja.map(r=>`<tr><td>${esc(r.loja.nome)}</td><td class="num">${brl(r.receita)}</td><td class="num">${r.pedidos}</td><td class="num">${brl(r.ticket)}</td></tr>`).join("")}</tbody>
+      </table></div></div>
+      <div class="card"><div class="card-h"><h2>ROI por canal de campanha</h2><span class="spacer"></span><span class="hint">receita atribuída ÷ custo do disparo</span></div><div class="card-b tight table-wrap"><table class="tbl">
+        <thead><tr><th>Canal</th><th class="num">Envios</th><th class="num">Receita atribuída</th><th class="num">ROI</th></tr></thead>
+        <tbody>${roi.map(r=>`<tr><td>${esc(r.canal)}</td><td class="num">${r.env}</td><td class="num">${brl(r.rec)}</td><td class="num">${r.roi>=1?'<span class="badge ok">'+r.roi.toFixed(1)+'x</span>':'<span class="badge warn">'+r.roi.toFixed(1)+'x</span>'}</td></tr>`).join("")}</tbody>
+      </table></div></div>
+      <div class="card" style="grid-column:1/-1"><div class="card-h"><h2>Ranking de vendedores (6 meses)</h2>
+        <span class="spacer"></span>${escopo.tipo==="carteira"?'<span class="badge warn">Visibilidade limitada à sua carteira</span>':""}</div>
+        <div class="card-b tight table-wrap"><table class="tbl">
+        <thead><tr><th>#</th><th>Vendedor</th><th>Loja</th><th class="num">Receita</th><th class="num">Pedidos</th><th class="num">Conversão do funil</th></tr></thead>
+        <tbody>${rankVis.map((r,i)=>`<tr><td>${escopo.tipo==="carteira"?"—":i+1}</td><td><b>${esc(r.v.nome)}</b></td><td>${esc(lojaNome(r.v.lojaId))}</td><td class="num">${brl(r.receita)}</td><td class="num">${r.pedidos}</td><td class="num">${pct(r.conv)}</td></tr>`).join("")}</tbody>
+      </table></div></div>
+      ${K.tarefasAtras.length ? `<div class="card" style="grid-column:1/-1"><div class="card-h"><h2>Tarefas atrasadas</h2></div><div class="card-b tight table-wrap"><table class="tbl">
+        <tbody>${K.tarefasAtras.slice(0,6).map(t=>`<tr><td>${esc(t.titulo)}</td><td>${esc(t.clienteId?clienteNome(t.clienteId):"—")}</td><td>${esc(userNome(t.vendedorId))}</td><td><span class="badge danger">Prazo ${fmtD(t.prazo)}</span></td></tr>`).join("")}</tbody></table></div></div>`:""}
+      ${D.sincLogs.filter(s=>s.erros.length).slice(0,2).map(s=>`<div class="alert warn" style="grid-column:1/-1"><b>⚠️</b><span>Integração ${esc(s.conector)} registrou erros na última sincronização. <a href="#config" data-goint="config">Abrir integrações</a>.</span></div>`).join("")}
+    </div>`;
+  },
+  after() {
+    document.querySelectorAll("[data-goint]").forEach(a => a.onclick = () => Shell.go(a.dataset.goint));
+  }
+});
+
+/* ================= 2. VISÃO 360 / CDP ================= */
+Shell.page("cliente360", {
+  render() {
+    const D = Data.db, cli = Rules.clienteStats();
+    const escopo = Shell.escopo();
+    let pool = Rules.clientesVisiveis(escopo);
+    const semCompra = pool.filter(c=>!cli[c.id].nPedidos).length;
+    const rank = pool.slice().sort((a,b)=>cli[b.id].score-cli[a.id].score).slice(0,4);
+    return `
+    <div class="grid kpis" style="margin-bottom:14px">
+      ${kpiBox("Clientes na sua visão", pool.length, escopo.tipo==="tudo"?"base completa":escopo.tipo==="loja"?"loja inteira":"sua carteira")}
+      ${kpiBox("Com compras", pool.length-semCompra, pct(1-semCompra/Math.max(1,pool.length))+" da base")}
+      ${kpiBox("Qualidade média do cadastro", Rules.qualidadeBase().completudeMedia + "%", Rules.qualidadeBase().duplicidades+" duplicidades detectadas")}
+      ${kpiBox("LTV médio", brlK(Rules.kpis().ltvMedio), "histórico de 24 meses")}
+    </div>
+    <div class="card"><div class="card-h"><h2>Ficha única do cliente (CDP)</h2><span class="spacer"></span>
+      <span class="hint">O mesmo número que o painel mostra — mesma base, sem duplicidade.</span></div>
+      <div class="card-b">
+        ${rank.length?`<h3 style="margin-bottom:8px">Abrir direto um cliente priorizado pela IA:</h3>
+        <div class="pills">${rank.map(c=>`<button class="pill" data-open="${c.id}">${esc(c.nome.split(" ")[0])} · score ${cli[c.id].score}</button>`).join("")}</div>
+        <hr class="hr">`:""}
+        ${emptyBox("🧭","Selecione um cliente","Escolha um cliente acima, na tela de Clientes ou pela busca global (atalho /). A ficha mostra todo o histórico unificado: compras na loja e no e-commerce, mensagens, campanhas, cashback, trocas e pesquisas.")}
+      </div>
+    </div>`;
+  },
+  after() {
+    document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => Modulos.verFicha(b.dataset.open));
+  }
+});
+
+/* ================= 3. CLIENTES ================= */
+const CliEstado = { q:"", loja:"", vendedor:"", seg:"", prop:"", ult:"", cole:"", tam:"", tag:"", cb:"", opt:"", page:1, per:12 };
+Shell.page("clientes", {
+  render() {
+    const D = Data.db, cli = Rules.clienteStats();
+    const escopo = Shell.escopo();
+    const colecoes = [...new Set(D.produtos.map(p=>p.colecao))];
+    const tags = [...new Set(D.clientes.flatMap(c=>c.tags))];
+    const vendedores = D.usuarios.filter(u=>u.papel==="vendedor" && (escopo.tipo!=="loja" || u.lojaId===escopo.lojaId));
+    return `
+    <div class="card" style="margin-bottom:14px"><div class="card-b">
+      <div class="fgrid">
+        <div><label class="fld" for="f-q">Busca</label><input id="f-q" class="inp" type="search" placeholder="Nome, e-mail, CPF…" value="${esc(CliEstado.q)}"></div>
+        <div><label class="fld" for="f-loja">Loja</label><select id="f-loja" class="inp"><option value="">Todas</option>${D.lojas.map(l=>`<option ${CliEstado.loja===l.id?"selected":""} value="${l.id}">${esc(l.nome)}</option>`).join("")}</select></div>
+        <div><label class="fld" for="f-vend">Vendedor</label><select id="f-vend" class="inp"><option value="">Todos</option>${vendedores.map(v=>`<option ${CliEstado.vendedor===v.id?"selected":""} value="${v.id}">${esc(v.nome)}</option>`).join("")}</select></div>
+        <div><label class="fld" for="f-seg">Segmento RFM</label><select id="f-seg" class="inp"><option value="">Todos</option>${Rules.SEGMENTS.map(s=>`<option ${CliEstado.seg===s?"selected":""}>${s}</option>`).join("")}</select></div>
+        <div><label class="fld" for="f-prop">Propensão</label><select id="f-prop" class="inp"><option value="">Todas</option><option ${CliEstado.prop==="alta"?"selected":""} value="alta">Alta (75+)</option><option ${CliEstado.prop==="media"?"selected":""} value="media">Média (50–74)</option><option ${CliEstado.prop==="baixa"?"selected":""} value="baixa">Baixa (30–49)</option></select></div>
+        <div><label class="fld" for="f-ult">Última compra</label><select id="f-ult" class="inp"><option value="">Qualquer</option><option ${CliEstado.ult==="30"?"selected":""} value="30">Últimos 30 dias</option><option ${CliEstado.ult==="90"?"selected":""} value="90">Últimos 90 dias</option><option ${CliEstado.ult==="mais90"?"selected":""} value="mais90">Há mais de 90 dias</option><option ${CliEstado.ult==="nunca"?"selected":""} value="nunca">Nunca comprou</option></select></div>
+        <div><label class="fld" for="f-cole">Coleção comprada</label><select id="f-cole" class="inp"><option value="">Qualquer</option>${colecoes.map(c=>`<option ${CliEstado.cole===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+        <div><label class="fld" for="f-tam">Tamanho</label><select id="f-tam" class="inp"><option value="">Qualquer</option>${["P","M","G","GG","XGG","40","42","44"].map(t=>`<option ${CliEstado.tam===t?"selected":""}>${t}</option>`).join("")}</select></div>
+        <div><label class="fld" for="f-tag">Tag</label><select id="f-tag" class="inp"><option value="">Qualquer</option>${tags.map(t=>`<option ${CliEstado.tag===t?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+        <div><label class="fld" for="f-cb">Saldo de cashback</label><select id="f-cb" class="inp"><option value="">Qualquer</option><option ${CliEstado.cb==="com"?"selected":""} value="com">Com saldo ativo</option><option ${CliEstado.cb==="vencendo"?"selected":""} value="vencendo">Vencendo em 15 dias</option></select></div>
+        <div><label class="fld" for="f-opt">Opt-in por canal</label><select id="f-opt" class="inp"><option value="">Qualquer</option>${["e-mail","SMS","push","WhatsApp"].map(o=>`<option ${CliEstado.opt===o?"selected":""}>${o}</option>`).join("")}</select></div>
+      </div>
+      <div class="btnrow" style="margin-top:10px">
+        <button class="btn sm" id="f-limpar">Limpar filtros</button>
+        ${Shell.pode("clientes.exportarCsv")?`<button class="btn sm" id="f-csv">⬇ Exportar CSV</button>`:'<span class="badge muted">Exportação restrita a administrador, gerente e marketing</span>'}
+        <span class="spacer" style="flex:1"></span>
+        <span class="hint" id="f-count"></span>
+      </div>
+    </div></div>
+    <div class="card"><div class="card-b tight table-wrap" id="cli-table"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px" id="cli-pager"></div>
+    </div>`;
+  },
+  after() { renderCliTable();
+    const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+    bind("f-q","input",Util.debounce(e=>{CliEstado.q=e.target.value;CliEstado.page=1;renderCliTable();},250));
+    [["f-loja","loja"],["f-vend","vendedor"],["f-seg","seg"],["f-prop","prop"],["f-ult","ult"],["f-cole","cole"],["f-tam","tam"],["f-tag","tag"],["f-cb","cb"],["f-opt","opt"]]
+      .forEach(([id,k])=>bind(id,"change",e=>{CliEstado[k]=e.target.value;CliEstado.page=1;renderCliTable();}));
+    bind("f-limpar","click",()=>{Object.assign(CliEstado,{q:"",loja:"",vendedor:"",seg:"",prop:"",ult:"",cole:"",tam:"",tag:"",cb:"",opt:"",page:1});Shell.render();});
+    const csv = document.getElementById("f-csv");
+    if (csv) csv.onclick = exportarClientesCsv;
+  }
+});
+function cliFiltrados() {
+  const D = Data.db, cli = Rules.clienteStats(), E = CliEstado;
+  let pool = Rules.clientesVisiveis(Shell.escopo());
+  const q = E.q.trim().toLowerCase();
+  return pool.filter(c => {
+    const s = cli[c.id];
+    if (q && !(c.nome.toLowerCase().includes(q) || (c.email||"").toLowerCase().includes(q) || (c.cpf||"").includes(q.replace(/\D/g,"")))) return false;
+    if (E.loja && c.lojaId !== E.loja) return false;
+    if (E.vendedor && c.vendedorId !== E.vendedor) return false;
+    if (E.seg && s.rfm.seg !== E.seg) return false;
+    if (E.prop === "alta" && s.score < 75) return false;
+    if (E.prop === "media" && (s.score < 50 || s.score >= 75)) return false;
+    if (E.prop === "baixa" && (s.score < 30 || s.score >= 50)) return false;
+    if (E.ult === "30" && !(s.ultimoPedido && s.ultimoPedido >= addDays(today(),-30))) return false;
+    if (E.ult === "90" && !(s.ultimoPedido && s.ultimoPedido >= addDays(today(),-90))) return false;
+    if (E.ult === "mais90" && !(s.ultimoPedido && s.ultimoPedido < addDays(today(),-90))) return false;
+    if (E.ult === "nunca" && s.nPedidos !== 0) return false;
+    if (E.cole && !s.pedidos.some(p=>p.itens.some(i=>D.produtos.find(pr=>pr.id===i.produtoId && pr.colecao===E.cole)))) return false;
+    if (E.tam && c.tamanhoPref !== E.tam) return false;
+    if (E.tag && !c.tags.includes(E.tag)) return false;
+    if (E.cb === "com" && Rules.saldoCliente(c.id).saldo <= 0) return false;
+    if (E.cb === "vencendo" && !Rules.cashbackResumo().vencendo.some(x=>x.clienteId===c.id)) return false;
+    if (E.opt && !(c.consent[E.opt] && c.consent[E.opt].opt)) return false;
+    return true;
+  });
+}
+function renderCliTable() {
+  const D = Data.db, cli = Rules.clienteStats(), E = CliEstado;
+  const res = cliFiltrados().sort((a,b)=>cli[b.id].score-cli[a.id].score);
+  const pages = Math.max(1, Math.ceil(res.length/E.per));
+  if (E.page > pages) E.page = pages;
+  const slice = res.slice((E.page-1)*E.per, E.page*E.per);
+  const el = document.getElementById("cli-table");
+  el.innerHTML = !slice.length ? emptyBox("👥","Nenhum cliente com esses filtros","Ajuste os filtros combinados acima — por exemplo, amplie o período da última compra ou limpe a busca.")
+    : `<table class="tbl"><thead><tr><th>Cliente</th><th>CPF</th><th>Segmento</th><th class="num">Propensão</th><th class="num">LTV</th><th class="num">Cashback</th><th>Consentimentos</th></tr></thead>
+    <tbody>${slice.map(c=>{const s=cli[c.id];const saldo=Rules.saldoCliente(c.id);
+      return `<tr data-kb-row="${c.id}" tabindex="0">
+      <td><div style="display:flex;gap:9px;align-items:center"><div class="avatar" style="background:hsl(${(c.id.charCodeAt(2)*37)%360},45%,45%)">${esc(initials(c.nome))}</div>
+        <div><b>${esc(c.nome)}</b><div class="hint">${esc(c.email||"")}</div></div></div></td>
+      <td class="mono">${Shell.pode("clientes.dadosSensiveis")?esc(c.cpf):esc(maskCpf(c.cpf))}</td>
+      <td>${segBadge(s.rfm.seg)}<div class="hint">últ. compra: ${s.ultimoPedido?fmtD(s.ultimoPedido):"—"}</div></td>
+      <td class="num"><b>${s.score}</b><div class="progress" style="width:64px;margin-top:3px"><i class="${s.score>=75?"ok":s.score>=50?"warn":"danger"}" style="width:${s.score}%"></i></div></td>
+      <td class="num">${brl(s.ltv)}</td>
+      <td class="num">${saldo.saldo>0?'<span class="badge accent">'+brl(saldo.saldo)+'</span><div class="hint">val. '+(saldo.validade?fmtD(saldo.validade):"—")+'</div>':'—'}</td>
+      <td>${consentDots(c)}</td></tr>`;}).join("")}</tbody></table>`;
+  document.getElementById("f-count").textContent = res.length + " cliente(s)";
+  const pg = document.getElementById("cli-pager");
+  pg.innerHTML = `<span class="hint">Página ${E.page} de ${pages}</span><div class="btnrow">
+    <button class="btn sm" id="pg-prev" ${E.page<=1?"disabled":""}>← Anterior</button>
+    <button class="btn sm" id="pg-next" ${E.page>=pages?"disabled":""}>Próxima →</button></div>`;
+  document.getElementById("pg-prev").onclick = ()=>{E.page--;renderCliTable();};
+  document.getElementById("pg-next").onclick = ()=>{E.page++;renderCliTable();};
+  [...el.querySelectorAll("[data-kb-row]")].forEach(tr => { tr.onclick = ()=>Modulos.verFicha(tr.dataset.kbRow); tr.onkeydown = e=>{ if(e.key==="Enter") Modulos.verFicha(tr.dataset.kbRow); }; });
+  Shell.atalhosLista(el, id => Modulos.verFicha(id));
+}
+function exportarClientesCsv() {
+  const cli = Rules.clienteStats();
+  const rows = [["id","nome","email","cpf","telefone","loja","vendedor","segmento","score","ltv","ticket","pedidos","ultima_compra","saldo_cashback"]];
+  cliFiltrados().forEach(c=>{ const s=cli[c.id]; const saldo=Rules.saldoCliente(c.id);
+    rows.push([c.id,c.nome,c.email,maskCpf(c.cpf),c.telefone,lojaNome(c.lojaId),userNome(c.vendedorId),s.rfm.seg,s.score,s.ltv.toFixed(2),s.ticket.toFixed(2),s.nPedidos,s.ultimoPedido||"",saldo.saldo.toFixed(2)]); });
+  download("clientes-allpremmy.csv", toCsv(rows));
+  Data.db.acessosPessoais.unshift({id:uid("AC"),usuario:Shell.usuario().nome,clienteId:"(exportação)",campo:"Exportação CSV de clientes ("+rows.length-1+" registros)",ts:Util.nowISO()});
+  Shell.toast("CSV exportado com " + (rows.length-1) + " clientes. Acesso registrado no log LGPD.");
+}
+
+/* ================= 4. PIPELINE (KANBAN) ================= */
+const PipeEstado = { drag:null };
+Shell.page("pipeline", {
+  render() {
+    const escopo = Shell.escopo();
+    const podeGer = Shell.pode("pipeline.gerenciar");
+    return `<div class="card" style="margin-bottom:12px"><div class="card-b" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+      <h2 style="flex:1">Pipeline de vendas — arraste os cartões entre as etapas</h2>
+      ${escopo.tipo==="carteira"?'<span class="badge warn">Mostrando só oportunidades da sua carteira</span>':""}
+      ${podeGer?`<button class="btn primary sm" id="op-nova">+ Nova oportunidade</button>`:'<span class="badge muted">Seu perfil não cria oportunidades</span>'}
+    </div></div><div class="kanban" id="kanban"></div>`;
+  },
+  after() { renderKanban();
+    const b = document.getElementById("op-nova"); if (b) b.onclick = () => formOportunidade(null);
+  }
+});
+function opsVisiveis() {
+  const D = Data.db, escopo = Shell.escopo();
+  return D.oportunidades.filter(o => escopo.tipo==="tudo" ? true : escopo.tipo==="loja" ? o.lojaId===escopo.lojaId : o.vendedorId===escopo.vendedorId);
+}
+function renderKanban() {
+  const D = Data.db, cli = Rules.clienteStats();
+  const el = document.getElementById("kanban");
+  const ops = opsVisiveis();
+  el.innerHTML = Rules.STAGES.map(st => {
+    const lista = ops.filter(o=>o.etapa===st).sort((a,b)=>b.valorEstimado-a.valorEstimado);
+    const total = sum(lista,o=>o.valorEstimado);
+    const pond = sum(lista,o=>o.valorEstimado*o.probabilidade/100);
+    const sla = Rules.STAGE_SLA[st];
+    return `<div class="kcol" data-stage="${st}">
+      <div class="kcol-h"><b>${esc(Rules.STAGE_LABEL[st])} <span class="badge ${st==="perdido"?"danger":st==="fechado"?"ok":"primary"}">${lista.length}</span></b>
+      <div class="sub">${brlK(total)} total · ${brlK(pond)} ponderado${sla?` · prazo máx. ${sla} dias`:""}</div></div>
+      <div class="kcol-body" data-drop="${st}">
+        ${lista.map(o=>{const dias = Util.daysBetween(o.atualizadaEm, today());
+          const stale = sla && dias > sla && !["fechado","perdido","posvenda"].includes(st);
+          const c = D.clientes.find(x=>x.id===o.clienteId);
+          return `<div class="kcard ${stale?"stale":""}" draggable="true" data-op="${o.id}">
+            <b>${esc(c?c.nome.split(" ")[0]:"Cliente")}</b>
+            <div class="meta">
+              <span>${esc(o.produtosInteresse[0]||"")}</span>
+              <span><b>${brl(o.valorEstimado)}</b> · prob. ${o.probabilidade}%</span>
+              ${stale?`<span class="badge danger">Parado ${dias} dias (prazo ${sla})</span>`:`<span>atual. ${fmtD(o.atualizadaEm)}</span>`}
+              ${o.proximaAcao?`<span class="hint">→ ${esc(o.proximaAcao)}</span>`:""}
+              ${st==="perdido"?`<span class="badge danger">Motivo: ${esc(o.motivoPerda||"—")}</span>`:""}
+              ${st==="fechado"?`<span class="badge ok">Venda fechada</span>`:""}
+            </div></div>`;}).join("") || `<div class="hint" style="padding:8px">Arraste um cartão para cá.</div>`}
+      </div></div>`;
+  }).join("");
+  // arraste
+  [...el.querySelectorAll("[data-op]")].forEach(card => {
+    card.addEventListener("dragstart", e => { PipeEstado.drag = card.dataset.op; card.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; });
+    card.addEventListener("dragend", () => { card.classList.remove("dragging"); PipeEstado.drag = null; });
+    card.addEventListener("click", () => { const op = Data.db.oportunidades.find(x=>x.id===card.dataset.op); if (op) formOportunidade(op); });
+  });
+  [...el.querySelectorAll("[data-drop]")].forEach(col => {
+    col.addEventListener("dragover", e => { e.preventDefault(); col.parentElement.classList.add("over"); });
+    col.addEventListener("dragleave", () => col.parentElement.classList.remove("over"));
+    col.addEventListener("drop", e => { e.preventDefault(); col.parentElement.classList.remove("over");
+      if (PipeEstado.drag) moverOportunidade(PipeEstado.drag, col.dataset.drop); });
+  });
+}
+function moverOportunidade(opId, novaEtapa) {
+  const D = Data.db, op = D.oportunidades.find(x=>x.id===opId);
+  if (!op || op.etapa === novaEtapa) return;
+  if (Shell.papelAtual() === "atendimento") { Shell.toast("Seu perfil (Atendimento) não pode mover oportunidades.", "err"); return; }
+  if (novaEtapa === "perdido") {
+    Shell.modal({ title:"Marcar como perdido", body:`
+      <div class="fldrow"><label class="fld" for="lp">Motivo da perda (obrigatório)</label>
+      <select id="lp" class="inp">${Rules.LOSS_REASONS.map(m=>`<option>${esc(m)}</option>`).join("")}</select>
+      <span class="hint">O motivo é obrigatório para que os relatórios de perda continuem confiáveis.</span></div>`,
+      footer:`<button class="btn" data-no>Cancelar</button><button class="btn danger" data-ok>Marcar como perdido</button>` });
+    document.querySelector("[data-no]").onclick = Shell.closeModal;
+    document.querySelector("[data-ok]").onclick = () => {
+      op.motivoPerda = document.getElementById("lp").value;
+      op.etapa = "perdido"; op.probabilidade = 0; op.atualizadaEm = today(); op.proximaAcao = null;
+      Shell.closeModal(); Data.emit("pipeline"); Shell.toast("Negócio marcado como perdido.");
+    };
+    return;
+  }
+  if (["lead","interesse","reserva","negociacao"].includes(novaEtapa) && !op.proximaAcao) {
+    Shell.modal({ title:"Próxima ação obrigatória", body:`
+      <div class="alert warn" style="margin-bottom:12px"><b>!</b><span>Para mover para <b>${esc(Rules.STAGE_LABEL[novaEtapa])}</b>, defina a próxima ação — todo negócio vivo precisa de um próximo passo.</span></div>
+      <div class="fldrow"><label class="fld" for="pa">Próxima ação</label>
+      <input id="pa" class="inp" placeholder="Ex.: chamar no WhatsApp hoje às 16h"></div>`,
+      footer:`<button class="btn" data-no>Cancelar</button><button class="btn primary" data-ok>Mover</button>` });
+    document.querySelector("[data-no]").onclick = Shell.closeModal;
+    document.querySelector("[data-ok]").onclick = () => {
+      const v = document.getElementById("pa").value.trim();
+      if (!v) { Shell.toast("A próxima ação não pode ficar vazia.", "err"); return; }
+      op.proximaAcao = v; op.etapa = novaEtapa; op.probabilidade = Rules.STAGE_PROB[novaEtapa]; op.atualizadaEm = today();
+      Shell.closeModal(); Data.emit("pipeline"); Shell.toast("Oportunidade movida para " + Rules.STAGE_LABEL[novaEtapa] + ".");
+    };
+    return;
+  }
+  op.etapa = novaEtapa; op.probabilidade = Rules.STAGE_PROB[novaEtapa]; op.atualizadaEm = today();
+  if (novaEtapa === "fechado") Data.db.tarefas.unshift({ id:uid("TK"), titulo:"Pós-venda de " + clienteNome(op.clienteId).split(" ")[0], clienteId:op.clienteId, vendedorId:op.vendedorId, tipo:"ligar", prazo:addDays(today(),7), status:"aberta", criadaEm:today() });
+  Data.emit("pipeline");
+  Shell.toast("Movido para " + Rules.STAGE_LABEL[novaEtapa] + ".");
+}
+function formOportunidade(op) {
+  const D = Data.db, novo = !op;
+  const clientesPool = Rules.clientesVisiveis(Shell.escopo());
+  Shell.modal({ title:novo?"Nova oportunidade":"Editar oportunidade", body:`
+    <div class="fgrid">
+      <div class="fldrow"><label class="fld" for="op-c">Cliente</label><select id="op-c" class="inp" ${!novo?"disabled":""}>
+        ${clientesPool.slice(0,120).map(c=>`<option value="${c.id}" ${op&&op.clienteId===c.id?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></div>
+      <div class="fldrow"><label class="fld" for="op-v">Valor estimado (R$)</label><input id="op-v" class="inp" type="number" min="1" value="${op?op.valorEstimado:800}"></div>
+      <div class="fldrow"><label class="fld" for="op-e">Etapa</label><select id="op-e" class="inp">
+        ${Rules.STAGES.map(st=>`<option value="${st}" ${op&&op.etapa===st?"selected":""}>${Rules.STAGE_LABEL[st]}</option>`).join("")}</select></div>
+      <div class="fldrow"><label class="fld" for="op-i">Produto de interesse</label><input id="op-i" class="inp" value="${op?esc(op.produtosInteresse[0]||""):""}" placeholder="Ex.: Camisa social marinho"></div>
+      <div class="fldrow" style="grid-column:1/-1"><label class="fld" for="op-a">Próxima ação (obrigatória)</label><input id="op-a" class="inp" value="${op?esc(op.proximaAcao||""):""}"></div>
+    </div>
+    <div class="err" id="op-err" style="color:var(--danger);font-weight:600"></div>`,
+    footer:`<button class="btn" data-no>Cancelar</button><button class="btn primary" data-ok>${novo?"Criar":"Salvar"}</button>` });
+  document.querySelector("[data-no]").onclick = Shell.closeModal;
+  document.querySelector("[data-ok]").onclick = () => {
+    const v = parseFloat(document.getElementById("op-v").value);
+    const acao = document.getElementById("op-a").value.trim();
+    if (!(v > 0)) { document.getElementById("op-err").textContent = "Informe um valor estimado maior que zero."; return; }
+    if (!acao) { document.getElementById("op-err").textContent = "A próxima ação é obrigatória — defina o próximo passo do negócio."; return; }
+    const etapa = document.getElementById("op-e").value;
+    if (novo) D.oportunidades.push({ id:uid("OP"), clienteId:document.getElementById("op-c").value, etapa,
+      valorEstimado:v, produtosInteresse:[document.getElementById("op-i").value||"—"], proximaAcao:acao,
+      probabilidade:Rules.STAGE_PROB[etapa], vendedorId:Shell.usuario().id, lojaId:Shell.usuario().lojaId,
+      criadaEm:today(), atualizadaEm:today(), motivoPerda:null });
+    else { op.valorEstimado = v; op.etapa = etapa; op.probabilidade = Rules.STAGE_PROB[etapa]; op.proximaAcao = acao; op.produtosInteresse = [document.getElementById("op-i").value||"—"]; op.atualizadaEm = today(); }
+    Shell.closeModal(); Data.emit("pipeline"); Shell.toast(novo?"Oportunidade criada.":"Oportunidade atualizada.");
+  };
+}
+
+/* ================= 5. SUPER APP DO VENDEDOR ================= */
+Shell.page("vendedor", {
+  render() {
+    const D = Data.db, cli = Rules.clienteStats(), escopo = Shell.escopo();
+    const u = Shell.usuario();
+    const vendedorId = escopo.tipo === "carteira" ? escopo.vendedorId : (Shell.papelAtual()==="vendedor" ? u.id : null);
+    const mostraEquipe = escopo.tipo !== "carteira";
+    const vends = mostraEquipe ? D.usuarios.filter(x=>x.papel==="vendedor" && (escopo.tipo!=="loja" || x.lojaId===escopo.lojaId)) : D.usuarios.filter(x=>x.id===vendedorId);
+    const ini = monthsAgo(1);
+    const metaBase = Math.round(D.meta.mesBase / vends.length);
+    const carteira = vendedorId ? Rules.clientesVisiveis({tipo:"carteira", vendedorId}) : [];
+    const fila = carteira.slice().sort((a,b)=>cli[b.id].score-cli[a.id].score).slice(0,8);
+    const pedMes = id => D.pedidos.filter(p=>p.status!=="cancelado"&&p.vendedorId===id&&p.data>=ini);
+    return `
+    ${mostraEquipe?`<div class="alert info" style="margin-bottom:12px"><b>👋</b><span>Você está vendo o Super App como gestão. No modo <b>Vendedor</b> (seletor "Entrar como"), a tela mostra apenas a carteira própria, em formato mobile-first.</span></div>`:""}
+    <div class="kpis" style="margin-bottom:14px">
+      ${vends.map(v=>{const pp=pedMes(v.id); const rec=sum(pp,p=>p.total);
+        const pctm = metaBase?rec/metaBase:0;
+        return kpiBox(v.nome.split(" ")[0]+" · carteira", brlK(rec), "meta do mês: "+pct(Math.min(1.5,pctm))+" de "+brlK(metaBase), pctm>=1?"good":pctm>=0.6?"warn":"bad");}).join("")}
+    </div>
+    ${vendedorId?`
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card"><div class="card-h"><h2>Fila priorizada pela IA de propensão</h2></div><div class="card-b tight table-wrap"><table class="tbl">
+        <thead><tr><th>Cliente</th><th class="num">Score</th><th>Próxima melhor oferta</th><th></th></tr></thead>
+        <tbody>${fila.map(c=>{const s=cli[c.id];
+          return `<tr data-kb-row="${c.id}" tabindex="0"><td><b>${esc(c.nome)}</b><div class="hint">${segBadge(s.rfm.seg)} · ${s.recencia==null?"nunca comprou":"há "+s.recencia+" dias"}</div></td>
+          <td class="num"><b>${s.score}</b></td><td><span class="hint">${esc(s.proximaOferta)}</span></td>
+          <td><button class="btn xs" data-wa="${c.id}">WhatsApp</button></td></tr>`;}).join("")}</tbody>
+      </table></div></div>
+      <div>
+        <div class="card" style="margin-bottom:12px"><div class="card-h"><h2>Listas estratégicas da gestão</h2></div><div class="card-b">
+          ${D.listasEstrategicas.map(l=>`<div class="statline"><span><b>${esc(l.nome)}</b><div class="hint">${esc(l.desc)}</div></span><span class="badge primary">${Rules.clientesVisiveis({tipo:"tudo"}).filter(c=>listaMatch(l,c,cli)).length} clientes</span></div>`).join("")}
+          <div class="hint" style="margin-top:8px">Distribuídas por: ${esc(D.listasEstrategicas[0].distribuidaPor)}.</div>
+        </div></div>
+        <div class="card"><div class="card-h"><h2>Ações rápidas</h2></div><div class="card-b btnrow">
+          <button class="btn sm" id="va-inter">📝 Registrar interação</button>
+          <button class="btn sm" id="va-cash">💸 Liberar cashback</button>
+          <button class="btn sm" id="va-op">🎯 Nova oportunidade</button>
+        </div></div>
+      </div>
+    </div>`:""}
+    ${mostraEquipe?`
+    <div class="card" style="margin-top:14px"><div class="card-h"><h2>Desempenho coletivo da equipe (30 dias)</h2></div><div class="card-b tight table-wrap"><table class="tbl">
+      <thead><tr><th>Vendedor</th><th class="num">Receita</th><th class="num">Pedidos</th><th class="num">Ticket</th><th class="num">Cashback liberado</th></tr></thead>
+      <tbody>${vends.map(v=>{const pp=pedMes(v.id);const rec=sum(pp,p=>p.total);
+        const cbl=sum(D.cashback.filter(x=>x.canal&&pp.some(p=>p.id===x.pedidoId)&&x.status==="ativo"),x=>x.valor);
+        return `<tr><td><b>${esc(v.nome)}</b></td><td class="num">${brl(rec)}</td><td class="num">${pp.length}</td><td class="num">${pp.length?brl(rec/pp.length):"—"}</td><td class="num">${brl(cbl)}</td></tr>`;}).join("")}</tbody>
+    </table></div></div>`:""}`;
+  },
+  after() {
+    const tb = document.getElementById("cli-root");
+    document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=e=>{e.stopPropagation();Modulos.waDireto(b.dataset.wa);});
+    const ai=document.getElementById("va-inter"); if(ai) ai.onclick=()=>Modulos.registrarInteracao();
+    const ac=document.getElementById("va-cash"); if(ac) ac.onclick=()=>Modulos.liberarCashback();
+    const ao=document.getElementById("va-op"); if(ao) ao.onclick=()=>formOportunidade(null);
+    const el=document.querySelector("#view table"); if (el) Shell.atalhosLista(el, id=>Modulos.verFicha(id));
+  }
+});
+function listaMatch(lista, c, cli) {
+  if (lista.id==="LS1") return c.nascimento && c.nascimento.slice(5) >= today().slice(5,10) && c.nascimento.slice(5) <= addDays(today(),7).slice(5,10) || (c.nascimento&&Math.abs(Util.daysBetween(today().slice(0,4)+c.nascimento.slice(4), today()))<=7);
+  if (lista.id==="LS2") { const ps=cli[c.id].pedidos.filter(p=>p.itens.some(i=>i.nome.includes("Eau de Parfum"))); return ps.length && ps[0].data>=addDays(today(),-90) && ps[0].data<=addDays(today(),-55); }
+  if (lista.id==="LS3") return cli[c.id].pedidos.some(p=>p.itens.some(i=>i.nome.includes("Camisa")) && p.data>=addDays(today(),-180));
+  if (lista.id==="LS4") return cli[c.id].score>=60 && cli[c.id].recencia!=null && cli[c.id].recencia>=90;
+  return false;
+}
+</script>
+</body>
+</html>
