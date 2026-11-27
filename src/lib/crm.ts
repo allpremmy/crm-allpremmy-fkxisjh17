@@ -22,6 +22,8 @@ export type Contact = {
   utm_medium?: string
   utm_campaign?: string
   whatsapp_labels?: string
+  wa_last_in_at?: string
+  wa_unread?: number
   created: string
   updated: string
 }

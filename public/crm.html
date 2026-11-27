@@ -7202,7 +7202,34 @@
         }
         function bindReguas(v, D) {
           const b = v.querySelector('#rg-modo')
-          if (b) b.onclick = () => Modulos2 && null
+          if (b)
+            b.onclick = () => {
+              const novo = D.configWh.modo === 'api' ? 'manual' : 'api'
+              Shell.confirmar(
+                'Trocar modo do WhatsApp',
+                novo === 'api'
+                  ? 'Alternar para API oficial (Cloud API)? O histórico das conversas em modo manual é migrado e os templates HSM ficam disponíveis para as réguas.'
+                  : 'Alternar para o modo sem API (wa.me manual)? As réguas que exigem WhatsApp com API oficial ficam indisponíveis e os disparos passam a ser feitos pelo vendedor, com link de mensagem pronta.',
+                () => {
+                  D.configWh.modo = novo
+                  D.configWh.migradoEm = Util.nowISO()
+                  D.reguas.forEach((r) => {
+                    if (r.exigeApi && novo !== 'api') {
+                      r.indisponivelDesde = Util.nowISO()
+                    } else {
+                      r.indisponivelDesde = null
+                    }
+                  })
+                  Data.emit('whatsapp')
+                  Shell.render()
+                  Shell.toast(
+                    'Modo do WhatsApp alterado para ' +
+                      (novo === 'api' ? 'API oficial.' : 'sem API (manual).'),
+                  )
+                },
+                'Alternar modo',
+              )
+            }
         }
         function lgpdHtml(D) {
           const cli = Rules.clienteStats()

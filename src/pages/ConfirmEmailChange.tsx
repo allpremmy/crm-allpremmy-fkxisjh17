@@ -16,7 +16,7 @@ export default function ConfirmEmailChange() {
       return
     }
     pb.collection('users')
-      .confirmEmailChange(token)
+      .confirmEmailChange(token, '')
       .then(() => setState('ok'))
       .catch((err) => {
         setState('error')

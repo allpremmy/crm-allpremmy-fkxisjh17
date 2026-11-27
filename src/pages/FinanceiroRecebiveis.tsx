@@ -174,7 +174,10 @@ export default function Recebiveis() {
         },
         vigente as FormaPagamento,
       )
-      if (!res.ok) throw new Error(res.erro)
+      if (!res.ok) {
+        const erro: string = (res as { erro: string }).erro
+        throw new Error(erro)
+      }
 
       // nome do cliente (desnormalizado, para a lista não quebrar)
       let clienteNome = ''

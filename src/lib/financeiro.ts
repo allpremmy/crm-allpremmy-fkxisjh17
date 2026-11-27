@@ -132,7 +132,10 @@ export function gerarParcelas(
   }
 
   const t = taxaParaParcelas(forma, parcelasPedido)
-  if (!t.ok) return { ok: false, erro: t.erro }
+  if (!t.ok) {
+    const erro: string = (t as { erro: string }).erro
+    return { ok: false, erro }
+  }
 
   const totalC = cent(pedido.valor_total)
   if (totalC <= 0) return { ok: false, erro: 'O pedido nao tem valor para gerar recebiveis.' }
