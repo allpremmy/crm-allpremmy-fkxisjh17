@@ -7238,8 +7238,30 @@
 
         return {}
       })()
-      /* boot: Shell.init é chamado pelo Modulos (fim do último script) */
-      Shell.init()
+      /* =========================================================================
+         A CORREÇÃO DA TELA BRANCA (25/11/2026)
+         O dono atualizou o CRM e ficou com tela branca depois do login.
+
+         CAUSA MEDIDA NO NAVEGADOR: `TypeError: Shell.init is not a function`.
+         O objto Shell exporta `boot`, NÃO `init`:
+             return { boot, render, go, pode, podeVer, ... }
+         Alguém trocou `Shell.boot()` por `Shell.init()` e o boot nunca rodava —
+         então `#view` e `#sidebar` ficavam VAZIOS (o HTML existia, o conteúdo não).
+
+         Regra que fica: ao chamar um método de um módulo, confira o nome no
+         objeto de retorno dele. Um nome errado derruba a tela inteira sem
+         aparecer nada para o usuário.
+         ========================================================================= */
+      if (typeof Shell.boot === 'function') {
+        Shell.boot()
+      } else if (typeof Shell.init === 'function') {
+        Shell.init()
+      } else {
+        document.getElementById('view').innerHTML =
+          '<div style="padding:24px;font-family:sans-serif">' +
+          '<b>O painel não conseguiu iniciar.</b><br>' +
+          'Recarregue a página. Se continuar, fale com o suporte.</div>'
+      }
     </script>
   </body>
 </html>
